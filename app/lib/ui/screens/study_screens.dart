@@ -106,10 +106,16 @@ class _SubjectScreenState extends ConsumerState<SubjectScreen> {
       return Scaffold(appBar: AppBar(), body: const LoadingView());
     }
     final stream = profile?.effectiveStream;
-    final grades = catalog.gradesFor(subject.id, stream);
+    final grades = catalog.gradeTabsFor(subject.id, stream);
+    // Grades with lessons now (the others are placeholders until content arrives).
+    final ready = catalog.gradesFor(subject.id, stream);
     final grade =
-        _grade ?? (grades.contains(profile?.grade) ? profile!.grade! : grades.firstOrNull);
+        _grade ??
+        (grades.contains(profile?.grade)
+            ? profile!.grade!
+            : ready.lastOrNull ?? grades.firstOrNull);
     final units = grade == null ? const <Unit>[] : catalog.unitsFor(subject.id, grade, stream);
+    final other = ready.where((g) => g != grade).lastOrNull;
 
     return Scaffold(
       appBar: AppBar(title: Text(subject.name)),
@@ -123,24 +129,62 @@ class _SubjectScreenState extends ConsumerState<SubjectScreen> {
                 if (grades.length > 1)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: SegmentedButton<int>(
-                        segments: [
-                          for (final g in grades)
-                            ButtonSegment(value: g, label: Text(l.studyGrade(g))),
-                        ],
-                        selected: {?grade},
-                        onSelectionChanged: (s) => setState(() => _grade = s.first),
-                      ),
+                    // Chips wrap to a second line on small phones and with large text.
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final g in grades)
+                          ChoiceChip(
+                            label: Text(l.studyGrade(g)),
+                            selected: g == grade,
+                            onSelected: (_) => setState(() => _grade = g),
+                          ),
+                      ],
                     ),
                   ),
-                if (units.isEmpty) MessageView(message: l.studyEmpty),
+                if (units.isEmpty && grade == null) MessageView(message: l.studyEmpty),
+                if (units.isEmpty && grade != null)
+                  _ComingSoon(
+                    message: l.studyGradeSoon(grade, subject.name),
+                    other: other,
+                    onOpen: other == null ? null : () => setState(() => _grade = other),
+                  ),
                 for (final unit in units)
                   _UnitTile(unit: unit, chapters: catalog.chaptersFor(unit.id), saved: saved),
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A grade whose lessons are not written yet, with a way to the grade that has them.
+class _ComingSoon extends StatelessWidget {
+  const _ComingSoon({required this.message, required this.other, required this.onOpen});
+
+  final String message;
+  final int? other;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final other = this.other;
+    final onOpen = this.onOpen;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 32, 24, 8),
+      child: Column(
+        children: [
+          Icon(Icons.hourglass_top_rounded, size: 40, color: theme.colorScheme.primary),
+          const SizedBox(height: 12),
+          Text(message, textAlign: TextAlign.center, style: theme.textTheme.titleMedium),
+          if (other != null && onOpen != null) ...[
+            const SizedBox(height: 16),
+            FilledButton.tonal(onPressed: onOpen, child: Text(context.l10n.studyGradeOpen(other))),
+          ],
         ],
       ),
     );

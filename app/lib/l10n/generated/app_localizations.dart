@@ -446,6 +446,18 @@ abstract class AppLocalizations {
   /// **'{number}. {title}'**
   String studyChapter(int number, String title);
 
+  /// A grade of a subject without lessons yet
+  ///
+  /// In en, this message translates to:
+  /// **'Grade {grade} {subject} is coming soon.'**
+  String studyGradeSoon(int grade, String subject);
+
+  /// Button: open the grade that has lessons
+  ///
+  /// In en, this message translates to:
+  /// **'Study Grade {grade} now'**
+  String studyGradeOpen(int grade);
+
   /// Nothing in this list yet
   ///
   /// In en, this message translates to:

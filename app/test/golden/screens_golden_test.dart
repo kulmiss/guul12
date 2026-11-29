@@ -427,4 +427,25 @@ void main() {
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$file'));
     });
   }
+
+  // A Grade 10 student: the subject's grades as tabs, Grade 10 not written yet (owner, 29 Nov).
+  for (final dark in [false, true]) {
+    final file = 'subject_coming_soon_phone_${dark ? 'dark' : 'light'}.png';
+    testWidgets(file, (tester) async {
+      final server = richServer()
+        ..profile.addAll({'grade': 10, 'stream': null})
+        ..subjectGrades['physics'] = [9, 10, 11, 12];
+      await pumpGuul(
+        tester,
+        server: server,
+        before: (repo) async {
+          await prepared(repo);
+          await repo.db.writeString('theme_mode', dark ? 'dark' : 'light');
+        },
+      );
+      await tapOn(tester, find.text('Study'));
+      await tapOn(tester, find.text('Physics'));
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$file'));
+    });
+  }
 }

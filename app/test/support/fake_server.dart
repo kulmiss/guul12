@@ -247,6 +247,9 @@ class FakeServer {
   final extraUnits = <Map<String, Object?>>[];
   final extraChapters = <Map<String, Object?>>[];
 
+  /// The grades each subject is taught in, by code (sent only when set, like older servers).
+  final Map<String, List<int>> subjectGrades = {};
+
   /// Solved textbook review exercises by unit id (GET units/{id}/review); none by default.
   final Map<int, Map<String, Object?>> reviews = {};
 
@@ -256,6 +259,7 @@ class FakeServer {
       {
         'id': 1,
         'code': 'physics',
+        'grades': ?subjectGrades['physics'],
         'name': 'Physics',
         'stream': 'natural',
         'is_exam_subject': true,
@@ -265,6 +269,7 @@ class FakeServer {
       {
         'id': 2,
         'code': 'english',
+        'grades': ?subjectGrades['english'],
         'name': 'English',
         'stream': null,
         'is_exam_subject': true,
@@ -274,6 +279,7 @@ class FakeServer {
       {
         'id': 3,
         'code': 'history',
+        'grades': ?subjectGrades['history'],
         'name': 'History',
         'stream': 'social',
         'is_exam_subject': true,
