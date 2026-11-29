@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\RecordsContentChanges;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -46,17 +47,27 @@ class TextbookReview extends Model
     protected static function booted(): void
     {
         // A replaced or removed PDF leaves no forgotten file behind.
+        // Only after the database change is saved for good: a change that is rolled back keeps its file.
         static::updated(function (TextbookReview $review): void {
             $old = $review->getOriginal('pdf_path');
             if ($review->wasChanged('pdf_path') && is_string($old) && $old !== '') {
-                Storage::disk(self::PDF_DISK)->delete($old);
+                DB::afterCommit(fn () => self::deleteUnusedPdf($old));
             }
         });
         static::deleted(function (TextbookReview $review): void {
-            if ($review->pdf_path !== null && $review->pdf_path !== '') {
-                Storage::disk(self::PDF_DISK)->delete($review->pdf_path);
+            $path = $review->pdf_path;
+            if ($path !== null && $path !== '') {
+                DB::afterCommit(fn () => self::deleteUnusedPdf($path));
             }
         });
+    }
+
+    /** Two units never share a file, but a file still named by another row is never removed. */
+    private static function deleteUnusedPdf(string $path): void
+    {
+        if (! self::query()->where('pdf_path', $path)->exists()) {
+            Storage::disk(self::PDF_DISK)->delete($path);
+        }
     }
 
     /**

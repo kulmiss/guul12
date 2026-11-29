@@ -6,6 +6,7 @@ The solved review exercise at the end of each textbook unit (decision #44, QUEST
 
 ```
 content/textbook/grade12/mathematics/review-u1.yaml   (Unit 1)
+content/textbook/grade12/mathematics/review-u1.pdf    (Unit 1 solved PDF, optional)
 content/textbook/grade12/mathematics/review-u2.yaml   (Unit 2)
 ...
 ```
@@ -56,6 +57,15 @@ taps **Show solution**. The review works offline after it was opened once.
 
 ## Solved PDF (one per unit)
 
+**Easiest: put it in the folder.** Name it `review-u<unit>.pdf` next to `review-u<unit>.yaml` and
+run `php artisan content:import-textbook`. The import checks it is a real PDF (at most 20 MB) and
+stores it; a PDF without its YAML file stops the import. Running it again with the same PDF changes
+nothing (phones keep their copy); a changed PDF replaces the old one. When the folder has no PDF for
+a unit, a PDF uploaded in Nova stays. When both exist, the folder's PDF wins at the next import.
+Sub-folders inside a subject folder are ignored.
+
+**Or upload it in Nova:**
+
 1. Nova → Content → **Textbook reviews** → open the unit → Edit.
 2. **Solved PDF**: choose the file (PDF only, at most 20 MB) → Update.
 3. The app shows a PDF button in the review's top bar. The student taps it and the PDF streams
@@ -65,8 +75,8 @@ Uploading a new PDF replaces the old file (the phone fetches the new one). **Del
 field removes the PDF and the button. The PDFs are kept in the server's private storage
 (`storage/app/private/textbook-pdfs`), not in git: include `storage/` in your backups.
 
-The Grade 12 Mathematics PDFs are on your PC in
-`content/textbook/grade12/mathematics/pdf/` (Unit 1 to Unit 5).
+The Grade 12 Mathematics PDFs are on your PC as `content/textbook/grade12/mathematics/review-u1.pdf`
+… `review-u5.pdf`, so the import picks them up.
 
 On shared hosting, PHP must accept the upload: `upload_max_filesize` and `post_max_size` of at
 least 20M (cPanel → Select PHP Version → Options). The Maths PDFs are 170–340 KB, so the usual
