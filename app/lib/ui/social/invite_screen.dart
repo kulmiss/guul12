@@ -19,6 +19,8 @@ String _errorText(AppLocalizations l, Object e) {
   if (e is! ApiException) return l.commonError;
   if (e.isOffline) return l.inviteOffline;
   return switch (e.code) {
+    'phone_used' => l.inviteErrorPhoneUsed,
+    'phone_unknown' => l.inviteErrorPhoneUnknown,
     'not_found' => l.inviteErrorNotFound,
     'own_code' => l.inviteErrorOwn,
     'already_invited' => l.inviteErrorAlready,

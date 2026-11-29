@@ -36,8 +36,12 @@ class ReferralController extends Controller
         }
         /** @var User $me */
         $me = $request->user();
-        $data = $request->validate(['code' => ['required', 'string', 'max:8']]);
-        $error = $this->referrals->enterCode($me, (string) $data['code']);
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:8'],
+            // One-way code of this phone's Android ID: invites count only on a new phone.
+            'device_key' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/'],
+        ]);
+        $error = $this->referrals->enterCode($me, (string) $data['code'], (string) $data['device_key']);
         if ($error !== null) {
             return response()->json(['code' => $error, 'message' => 'This code cannot be used.'], $error === 'not_found' ? 404 : 409);
         }

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\PremiumPlan;
+use App\Models\Device;
 use App\Models\PremiumGrant;
 use App\Models\Referral;
 use App\Models\User;
@@ -57,9 +58,10 @@ class ReferralService
     }
 
     /**
-     * @return string|null null when linked, else an error code: not_found, own_code, too_late, already_invited
+     * @param  string  $deviceKey  the phone's one-way Android ID code
+     * @return string|null null when linked, else an error code: not_found, own_code, too_late, already_invited, phone_used
      */
-    public function enterCode(User $invitee, string $code): ?string
+    public function enterCode(User $invitee, string $code, string $deviceKey): ?string
     {
         $inviter = User::query()->where('referral_code', strtoupper(trim($code)))->first();
         if ($inviter === null || $inviter->isStaff()) {
@@ -74,13 +76,40 @@ class ReferralService
         if (! $this->canEnterCode($invitee)) {
             return 'too_late';
         }
+        $phone = Device::hashHardwareKey($deviceKey);
+        if (! $this->isNewPhone($invitee, $phone)) {
+            return 'phone_used';
+        }
         try {
-            Referral::query()->create(['inviter_id' => $inviter->id, 'invitee_id' => $invitee->id, 'status' => Referral::PENDING]);
+            Referral::query()->create([
+                'inviter_id' => $inviter->id, 'invitee_id' => $invitee->id, 'invitee_phone' => $phone, 'status' => Referral::PENDING,
+            ]);
         } catch (UniqueConstraintViolationException) {
-            return 'already_invited';
+            // Two taps at the same time: tell which unique rule stopped the second one.
+            return Referral::query()->where('invitee_phone', $phone)->where('invitee_id', '!=', $invitee->id)->exists() ? 'phone_used' : 'already_invited';
         }
 
         return null;
+    }
+
+    /**
+     * A new phone (owner, QUESTIONS #40): it never belonged to another account (the inviter's
+     * included), no other invite used it, and it never counted before (kept after deletion,
+     * with no link to a student).
+     */
+    private function isNewPhone(User $invitee, string $phone): bool
+    {
+        return ! DB::table('referral_phones')->where('hardware_hash', $phone)->exists()
+            && ! Device::query()->where('hardware_hash', $phone)->where('user_id', '!=', $invitee->id)->exists()
+            && ! Referral::query()->where('invitee_phone', $phone)->exists();
+    }
+
+    /** Remembers that this friend's phone has counted once (no student is linked). */
+    public function rememberCountedPhone(Referral $referral): void
+    {
+        if ($referral->invitee_phone !== null) {
+            DB::table('referral_phones')->insertOrIgnore(['hardware_hash' => $referral->invitee_phone, 'created_at' => Carbon::now()]);
+        }
     }
 
     /**
@@ -117,6 +146,7 @@ class ReferralService
             $won = Referral::query()->whereKey($referral->id)->where('status', Referral::PENDING)
                 ->update(['status' => Referral::VALID, 'valid_at' => Carbon::now()]);
             if ($won === 1) {
+                $this->rememberCountedPhone($referral);
                 $this->reward($referral->inviter);
             }
         });

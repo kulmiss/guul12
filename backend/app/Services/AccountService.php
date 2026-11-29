@@ -25,16 +25,21 @@ class AccountService
      *
      * @return array{0: User, 1: bool} the user and whether it was just created
      */
-    public function registerDevice(string $installId, string $platform, ?string $appVersion): array
+    public function registerDevice(string $installId, string $platform, ?string $appVersion, ?string $deviceKey = null): array
     {
         $hash = Device::hashInstallId($installId);
+        $hardware = $deviceKey === null ? null : Device::hashHardwareKey($deviceKey);
         $now = Carbon::now();
 
-        return DB::transaction(function () use ($hash, $platform, $appVersion, $now): array {
+        return DB::transaction(function () use ($hash, $hardware, $platform, $appVersion, $now): array {
             $device = Device::query()->with('user')->where('device_hash', $hash)->lockForUpdate()->first();
 
             if ($device !== null) {
-                $device->forceFill(['last_seen_at' => $now, 'app_version' => $appVersion, 'platform' => $platform])->save();
+                $device->forceFill(['last_seen_at' => $now, 'app_version' => $appVersion, 'platform' => $platform]);
+                if ($hardware !== null) {
+                    $device->hardware_hash = $hardware;
+                }
+                $device->save();
 
                 return [$device->user, false];
             }
@@ -48,6 +53,7 @@ class AccountService
             Device::query()->create([
                 'user_id' => $user->id,
                 'device_hash' => $hash,
+                'hardware_hash' => $hardware,
                 'platform' => $platform,
                 'app_version' => $appVersion,
                 'first_seen_at' => $now,
@@ -56,6 +62,16 @@ class AccountService
 
             return [$user, true];
         });
+    }
+
+    /**
+     * An app installed before the invite check sends its phone code once. Only this student's own
+     * install is updated.
+     */
+    public function rememberDeviceKey(User $user, string $installId, string $deviceKey): void
+    {
+        Device::query()->where('user_id', $user->id)->where('device_hash', Device::hashInstallId($installId))
+            ->update(['hardware_hash' => Device::hashHardwareKey($deviceKey)]);
     }
 
     /**

@@ -6,6 +6,7 @@ import 'package:guul12/data/local_db.dart';
 import 'package:guul12/data/models.dart';
 import 'package:guul12/data/repository.dart';
 import 'package:guul12/data/token_store.dart';
+import 'package:guul12/services/device_key.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -46,6 +47,15 @@ class FakeServer {
   final explainRequests = <int>[];
   final explainVotes = <(int, bool)>[];
   String? explainError;
+
+  /// The phone code sent with each POST auth/device (null = none sent).
+  final deviceKeys = <String?>[];
+
+  /// Phone codes sent later with POST device-key.
+  final lateDeviceKeys = <String>[];
+
+  /// Phone codes sent with POST referral.
+  final referralDeviceKeys = <String?>[];
 
   /// What GET /referral returns.
   Map<String, Object?> referral = {
@@ -369,6 +379,7 @@ class FakeServer {
         http.Response(jsonEncode(data), status, headers: {'content-type': 'application/json'});
 
     if (path == 'auth/device') {
+      deviceKeys.add(body()['device_key'] as String?);
       registrations++;
       token = 't$registrations';
       return json({'token': token, 'created': true, 'user': profile}, 201);
@@ -418,8 +429,13 @@ class FakeServer {
         return review == null ? json({'message': 'not found'}, 404) : json(review);
       case ('GET', 'referral'):
         return json({'referral': referral});
+      case ('POST', 'device-key'):
+        lateDeviceKeys.add(body()['device_key']! as String);
+        return json({'ok': true});
       case ('POST', 'referral'):
+        referralDeviceKeys.add(body()['device_key'] as String?);
         final code = (body()['code']! as String).trim().toUpperCase();
+        if (code == 'USEDPH') return json({'code': 'phone_used', 'message': 'No'}, 409);
         if (code != 'FRIEND') return json({'code': 'not_found', 'message': 'No'}, 404);
         referral = {...referral, 'can_enter_code': false};
         return json({'referral': referral}, 201);
@@ -604,11 +620,15 @@ extension on FakeServer {
   }
 }
 
+/// A phone code in the shape the app sends (SHA-256 hex).
+final testDeviceKey = 'ab' * 32;
+
 /// [noIsolate] keeps the database in the test's own isolate, which widget tests need
 /// (their fake clock never lets a background isolate answer).
 Future<(Repository, FakeServer, MemoryTokenStore)> makeRepository({
   FakeServer? server,
   bool noIsolate = false,
+  DeviceKey? deviceKey,
 }) async {
   sqfliteFfiInit();
   final s = server ?? FakeServer();
@@ -622,6 +642,7 @@ Future<(Repository, FakeServer, MemoryTokenStore)> makeRepository({
     db: db,
     tokens: tokens,
     clock: () => DateTime.utc(2026, 11, 22, 10),
+    deviceKey: deviceKey ?? FakeDeviceKey(testDeviceKey),
   );
   return (repo, s, tokens);
 }

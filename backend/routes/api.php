@@ -50,6 +50,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::get('challenge', DailyChallengeController::class)->name('challenge');
         Route::get('referral', [ReferralController::class, 'show'])->name('referral.show');
         Route::post('referral', [ReferralController::class, 'store'])->name('referral.store');
+        Route::post('device-key', [AuthController::class, 'deviceKey'])->name('device-key');
 
         Route::get('battles', [BattleController::class, 'index'])->name('battles.index');
         Route::post('battles', [BattleController::class, 'store'])->name('battles.store');

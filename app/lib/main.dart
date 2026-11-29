@@ -10,6 +10,7 @@ import 'data/local_db.dart';
 import 'data/repository.dart';
 import 'data/token_store.dart';
 import 'services/ads.dart';
+import 'services/device_key.dart';
 import 'services/google_auth.dart';
 import 'services/reminder_background.dart';
 import 'services/reminders.dart';
@@ -37,6 +38,7 @@ Future<void> main() async {
     api: ApiClient(baseUrl: apiBaseUrl, tokens: tokens, client: http.Client()),
     db: db,
     tokens: tokens,
+    deviceKey: PhoneDeviceKey(),
   );
   runApp(
     ProviderScope(

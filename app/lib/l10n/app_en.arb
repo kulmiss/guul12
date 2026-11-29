@@ -2013,7 +2013,7 @@
   "@inviteYourCode": {
     "description": "Label"
   },
-  "inviteRewardRule": "{friends, plural, =1{When a friend you invite answers {answers} questions within {qualifyDays} days, you get {days} days of Premium (limit: {max} a month).} other{When {friends} friends you invite each answer {answers} questions within {qualifyDays} days, you get {days} days of Premium (limit: {max} a month).}}",
+  "inviteRewardRule": "{friends, plural, =1{When a friend you invite answers {answers} questions within {qualifyDays} days on a new phone, you get {days} days of Premium (limit: {max} a month).} other{When {friends} friends you invite each answer {answers} questions within {qualifyDays} days on a new phone, you get {days} days of Premium (limit: {max} a month).}}",
   "@inviteRewardRule": {
     "description": "Rule with reward (owner, QUESTIONS #40)",
     "placeholders": {
@@ -2129,6 +2129,14 @@
   "inviteErrorTooLate": "Codes can only be used in your first days with the app.",
   "@inviteErrorTooLate": {
     "description": "Error"
+  },
+  "inviteErrorPhoneUsed": "Invites count only on a new phone. This phone was already used with Guul 12.",
+  "@inviteErrorPhoneUsed": {
+    "description": "Error when the friend's phone already had another Guul 12 account or invite"
+  },
+  "inviteErrorPhoneUnknown": "This phone can't be checked for invites. Please update the app and try again.",
+  "@inviteErrorPhoneUnknown": {
+    "description": "Error when the phone could not give its one-way code"
   },
   "inviteOffline": "Invites need the internet.",
   "@inviteOffline": {
