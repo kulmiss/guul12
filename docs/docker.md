@@ -139,6 +139,7 @@ Stop the backend at the end of the day with `docker compose stop`. Your data sta
 | Backend tests (uses its own in-memory database, never your data) | `docker compose exec app php artisan test` |
 | Nova tests | `docker compose exec app php artisan test --testsuite=Nova` |
 | Logs | `docker compose logs -f app` |
+| After changing `backend/.env` | `docker compose restart app` |
 | Backup of the dev database | `docker compose exec app php artisan guul:backup` |
 | Database shell | `docker compose exec db mysql -uguul -pguul guul12` |
 | Start the database again from empty | `docker compose down -v`, then setup step 4 (**deletes all local data**) |
