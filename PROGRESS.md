@@ -1,6 +1,6 @@
 # PROGRESS
 
-📍 Subjects check + grade placeholders · code done, PR open → next: owner merges; Grade 8 list from the owner
+📍 Docker for the secondary PC · tested in Docker (389 + 100 tests), PR open → next: owner installs Docker Desktop + Flutter in WSL
 
 CI: unchanged while the repo is public (free). Decide again when going private (QUESTIONS #75).
 📊 This job: ▓▓▓▓▓▓▓▓▓▓ 100% done · 0% left
@@ -26,7 +26,8 @@ CI: unchanged while the repo is public (free). Decide again when going private (
 | New-phone invite check (QUESTIONS #40, DECISIONS #83) | — | ✅ PR #18 (CI green) |
 | Review exercise solved PDF in the app (DECISIONS #84) | — | ✅ merged (PR #19 → #20) |
 | Review PDFs imported with `content:import-textbook` (DECISIONS #85) | — | ✅ merged (PR #21) |
-| Subjects check + grade placeholders 9–12 (DECISIONS #86) | — | ✅ code done — PR open |
+| Subjects check + grade placeholders 9–12 (DECISIONS #86) | — | ✅ merged (PR #22) |
+| Docker for the secondary PC (DECISIONS #87) | — | ✅ code done — PR open |
 
 ## App polish 2 steps (PR #12, QUESTIONS #76)
 
