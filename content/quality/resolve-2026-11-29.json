@@ -1,0 +1,122 @@
+{
+ "date": "2026-11-29",
+ "method": "Independent re-solve by separate helper agents that only saw key-less sheets (no answers, no explanations); compared with the keys automatically (questions) and by hand (textbook review exercises).",
+ "questions": {
+  "checked": 2460,
+  "agreed": 2460,
+  "disagreed": 0,
+  "missing": 0
+ },
+ "textbook_review_mathematics": {
+  "checked": 102,
+  "agreed": 102,
+  "disagreed": 0,
+  "book_errors_confirmed": [
+   "u3-15",
+   "u3-16"
+  ],
+  "note": "u5-17 is an opinion question with no rates given; both solves say so."
+ },
+ "solver_unsure_but_agreed": [
+  {
+   "uid": "g12-aptitude-1-1-q010",
+   "confidence": "medium",
+   "note": "Cause-effect: rain can cause flood; cloud reverses the direction."
+  },
+  {
+   "uid": "g12-aptitude-1-1-q016",
+   "confidence": "medium",
+   "note": "Tana is a lake; the others are rivers (Blue Nile also flows from Lake Tana)."
+  },
+  {
+   "uid": "g12-aptitude-1-1-q029",
+   "confidence": "medium",
+   "note": "Cause-effect: flood leads to soil erosion."
+  },
+  {
+   "uid": "g12-biology-1-1-q014",
+   "confidence": "medium",
+   "note": "Gelada is near-endemic to Ethiopia (highlands), Walia ibex and Ethiopian wolf strictly endemic."
+  },
+  {
+   "uid": "g12-biology-4-1-q011",
+   "confidence": "medium",
+   "note": "Wisdom teeth are commonly listed as vestigial; some sources debate it."
+  },
+  {
+   "uid": "g12-biology-4-2-q017",
+   "confidence": "medium",
+   "note": "Domain, kingdom, phylum, class, order, family, genus, species = 8; assumes no sub-ranks."
+  },
+  {
+   "uid": "g12-chemistry-3-1-q030",
+   "confidence": "medium",
+   "note": "Option A wording is slightly loose (catalyst speeds reaching equilibrium, allowing a lower temperature) but it is the only correct option."
+  },
+  {
+   "uid": "g12-economics-1-1-q018",
+   "confidence": "medium",
+   "note": "Approximately unchanged (1.10/1.10=1)."
+  },
+  {
+   "uid": "g12-economics-5-1-q006",
+   "confidence": "medium",
+   "note": "Ministry of Revenues since 2018 (formerly ERCA)."
+  },
+  {
+   "uid": "g12-economics-7-1-q011",
+   "confidence": "medium",
+   "note": "Date-sensitive fact (IMF ECF 2024)."
+  },
+  {
+   "uid": "g12-english-2-1-q027",
+   "confidence": "medium",
+   "note": "B and D could reasonably be swapped in a loose reading, but B then D is standard."
+  },
+  {
+   "uid": "g12-geography-2-1-q023",
+   "confidence": "medium",
+   "note": "CRGE: agriculture (livestock) and forestry are the largest emitters."
+  },
+  {
+   "uid": "g12-geography-3-1-q018",
+   "confidence": "medium",
+   "note": "Usually given as 11 (with South Sudan); older sources say 10."
+  },
+  {
+   "uid": "g12-geography-3-1-q021",
+   "confidence": "medium",
+   "note": "Also accepted: international / shared."
+  },
+  {
+   "uid": "g12-geography-3-1-q024",
+   "confidence": "medium",
+   "note": ""
+  },
+  {
+   "uid": "g12-geography-4-1-q016",
+   "confidence": "medium",
+   "note": "Death rate above birth rate (natural decrease) fits Stage 5 of the five-stage model."
+  },
+  {
+   "uid": "g12-geography-5-1-q029",
+   "confidence": "medium",
+   "note": "Eritrea's formal independence (1993) left Ethiopia landlocked; Ethiopia also kept using Assab until 1998."
+  },
+  {
+   "uid": "g12-geography-7-1-q015",
+   "confidence": "medium",
+   "note": "True for recent years (roughly 0.9-1 million refugees), but the figure changes over time."
+  },
+  {
+   "uid": "g12-history-1-1-q029",
+   "confidence": "medium",
+   "note": "Strictly Prussia with allied German states defeated France; answer France is clear."
+  },
+  {
+   "uid": "g12-history-2-1-q017",
+   "confidence": "medium",
+   "note": "Sudan (1956, Anglo-Egyptian condominium) is sometimes cited earlier; Ghana is the standard answer."
+  }
+ ]
+}
