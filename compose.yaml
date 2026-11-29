@@ -1,0 +1,51 @@
+# Local development with Docker (secondary PC, DECISIONS #87). See docs/docker.md.
+# Never for the live server. No secrets here: they stay in backend/.env (not in git).
+#
+# The database settings live in backend/.env (DB_HOST=db, see docs/docker.md), NOT in
+# "environment:" below. Real environment variables would beat phpunit.xml, and then
+# `php artisan test` would run on (and wipe) this dev database instead of its in-memory one.
+name: guul12
+
+services:
+  app:
+    build:
+      context: docker/php
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    # composer install first: quick when nothing changed, and a fresh copy starts without extra steps.
+    command: >-
+      sh -c "composer install --no-interaction --no-progress
+      && php artisan serve --host=0.0.0.0 --port=8000"
+    working_dir: /var/www/backend
+    volumes:
+      - ./:/var/www
+    ports:
+      - "8000:8000"
+    environment:
+      # Several requests at once (the app loads a few things together).
+      PHP_CLI_SERVER_WORKERS: "4"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: guul12
+      MYSQL_USER: guul
+      MYSQL_PASSWORD: guul
+      MYSQL_ROOT_PASSWORD: guul-root
+    volumes:
+      - dbdata:/var/lib/mysql
+    # For a database tool on the PC (HeidiSQL, DBeaver): 127.0.0.1:3307.
+    ports:
+      - "127.0.0.1:3307:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uguul", "-pguul"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  dbdata:
