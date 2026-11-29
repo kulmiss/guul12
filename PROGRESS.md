@@ -1,6 +1,6 @@
 # PROGRESS
 
-📍 New-phone invite check + independent re-solve · code done, PR open → next: owner review + merge, then phone test
+📍 Review-exercise PDF button · code done, PR open (stacked on #18) → next: owner merges #18 then this PR, uploads the 5 Maths PDFs in Nova
 
 CI: unchanged while the repo is public (free). Decide again when going private (QUESTIONS #75).
 📊 This job: ▓▓▓▓▓▓▓▓▓▓ 100% done · 0% left
@@ -23,7 +23,8 @@ CI: unchanged while the repo is public (free). Decide again when going private (
 | Textbook review exercises (decision #44) | — | Grade 12 Mathematics ✅ merged (PR #14/#16); other subjects next |
 | Bug hunt (PR #15 → #16) + migration fix (PR #17) | — | ✅ merged |
 | Independent re-solve: 2,460 questions + 102 review exercises | — | ✅ all agree (content/quality/resolve-2026-11-29.json) |
-| New-phone invite check (QUESTIONS #40, DECISIONS #83) | — | ✅ code done — PR open |
+| New-phone invite check (QUESTIONS #40, DECISIONS #83) | — | ✅ PR #18 (CI green) |
+| Review exercise solved PDF in the app (DECISIONS #84) | — | ✅ code done — PR open (stacked on #18) |
 
 ## App polish 2 steps (PR #12, QUESTIONS #76)
 

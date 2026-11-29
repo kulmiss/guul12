@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../services/google_auth.dart';
+import '../services/pdf_view.dart';
 import '../services/reminders.dart';
 import '../services/sharing.dart';
 import '../services/speech.dart';
@@ -21,6 +22,9 @@ final speechProvider = Provider<Speech>((ref) => const SilentSpeech());
 final remindersProvider = Provider<Reminders>((ref) => const NoReminders());
 final sharingProvider = Provider<Sharing>((ref) => const NoSharing());
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// The PDF viewer (tests replace it).
+final pdfViewProvider = Provider<PdfViewBuilder>((ref) => phonePdfView);
 
 /// The phone's time since start-up, for the exam clock (null in tests unless replaced).
 final uptimeClockProvider = Provider<UptimeClock>((ref) => UptimeClock());

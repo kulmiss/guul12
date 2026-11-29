@@ -12,6 +12,8 @@ use App\Services\ContentPayload;
 use App\Services\PremiumService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Offline-first content delivery.
@@ -19,6 +21,7 @@ use Illuminate\Http\Request;
  * - /catalog: subjects, units, chapter headers (small, free).
  * - /chapters/{id}: one chapter with everything to study it offline (free).
  * - /units/{id}/review: the unit's solved textbook review exercise (free).
+ * - /units/{id}/review/pdf: its solved PDF, streamed (free, signed-in students only).
  * - /sync/changes: what changed since the app's last cursor, so it refreshes only those chapters.
  * - /sync/pack: a whole subject + grade at once (offline pack, Premium).
  */
@@ -55,6 +58,26 @@ class ContentController extends Controller
         abort_if(! $unit->is_active || $review === null, 404);
 
         return response()->json($this->payload->textbookReview($review));
+    }
+
+    /**
+     * The solved PDF of the review exercise. Range requests are answered, so the app can stream it.
+     */
+    public function reviewPdf(Unit $unit): BinaryFileResponse
+    {
+        $review = TextbookReview::query()->where('unit_id', $unit->id)->first();
+        $path = $review?->pdf_path;
+        $disk = Storage::disk(TextbookReview::PDF_DISK);
+        abort_if(! $unit->is_active || $path === null || $path === '' || ! $disk->exists($path), 404);
+
+        // Not public: shared caches must never keep it (it needs a sign-in).
+        return (new BinaryFileResponse($disk->path($path), 200, [
+            'Content-Type' => 'application/pdf',
+            'X-Content-Type-Options' => 'nosniff',
+        ], public: false))
+            ->setContentDisposition('inline', 'unit-'.$unit->number.'-review-solved.pdf')
+            ->setPrivate()
+            ->setMaxAge(86400);
     }
 
     public function changes(Request $request): JsonResponse

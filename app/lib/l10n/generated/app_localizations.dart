@@ -3500,6 +3500,36 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 question, solved step by step} other{{count} questions, solved step by step}}'**
   String reviewTileLine(int count);
 
+  /// App bar button and title: the solved review exercise as a PDF
+  ///
+  /// In en, this message translates to:
+  /// **'Solved PDF'**
+  String get reviewPdf;
+
+  /// Title of the PDF screen
+  ///
+  /// In en, this message translates to:
+  /// **'Unit {unit}: solved PDF'**
+  String reviewPdfTitle(int unit);
+
+  /// While the PDF downloads
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the PDF… {percent}%'**
+  String reviewPdfLoading(int percent);
+
+  /// The PDF could not be loaded
+  ///
+  /// In en, this message translates to:
+  /// **'The PDF needs the internet. Check your connection and try again.'**
+  String get reviewPdfError;
+
+  /// No PDF uploaded
+  ///
+  /// In en, this message translates to:
+  /// **'There is no PDF for this unit yet.'**
+  String get reviewPdfMissing;
+
   /// Review exercise screen title
   ///
   /// In en, this message translates to:

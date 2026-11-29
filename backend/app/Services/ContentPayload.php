@@ -159,6 +159,8 @@ class ContentPayload
             'pages' => $review->pages,
             'intro' => $review->intro,
             'items' => $review->items,
+            // The solved PDF (opened online in the app), or null.
+            'pdf' => $review->pdfVersion() === null ? null : ['version' => $review->pdfVersion(), 'bytes' => (int) $review->pdf_bytes],
         ];
     }
 }

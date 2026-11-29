@@ -2201,6 +2201,25 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get reviewPdf => 'Solved PDF';
+
+  @override
+  String reviewPdfTitle(int unit) {
+    return 'Unit $unit: solved PDF';
+  }
+
+  @override
+  String reviewPdfLoading(int percent) {
+    return 'Loading the PDF… $percent%';
+  }
+
+  @override
+  String get reviewPdfError => 'The PDF needs the internet. Check your connection and try again.';
+
+  @override
+  String get reviewPdfMissing => 'There is no PDF for this unit yet.';
+
+  @override
   String reviewTitle(int unit) {
     return 'Unit $unit review exercise';
   }

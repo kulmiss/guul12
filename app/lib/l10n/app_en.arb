@@ -3020,6 +3020,36 @@
       }
     }
   },
+  "reviewPdf": "Solved PDF",
+  "@reviewPdf": {
+    "description": "App bar button and title: the solved review exercise as a PDF"
+  },
+  "reviewPdfTitle": "Unit {unit}: solved PDF",
+  "@reviewPdfTitle": {
+    "description": "Title of the PDF screen",
+    "placeholders": {
+      "unit": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewPdfLoading": "Loading the PDF… {percent}%",
+  "@reviewPdfLoading": {
+    "description": "While the PDF downloads",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewPdfError": "The PDF needs the internet. Check your connection and try again.",
+  "@reviewPdfError": {
+    "description": "The PDF could not be loaded"
+  },
+  "reviewPdfMissing": "There is no PDF for this unit yet.",
+  "@reviewPdfMissing": {
+    "description": "No PDF uploaded"
+  },
   "reviewTitle": "Unit {unit} review exercise",
   "@reviewTitle": {
     "description": "Review exercise screen title",

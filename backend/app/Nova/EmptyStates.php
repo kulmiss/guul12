@@ -34,6 +34,7 @@ final class EmptyStates
             'students' => 'Students appear here after they open the app for the first time. Check the filter if you expected some.',
             'subjects' => 'Subjects come from the setup command ("php artisan db:seed") and the content import.',
             'summaries' => 'Chapter summaries come from the content files with each chapter.',
+            'textbook-reviews' => 'Review exercises come from php artisan content:import-textbook. Then upload the solved PDF of each unit here.',
             'units' => 'Units come from the content files. Run the content import, or check the filter.',
             'website-reviews' => 'No reviews yet, so the website hides "What students say". Add only real words from a student who agreed.',
         ];

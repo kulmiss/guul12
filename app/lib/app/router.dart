@@ -19,6 +19,7 @@ import '../ui/screens/home_screen.dart';
 import '../ui/screens/identity_screen.dart';
 import '../ui/screens/me_screen.dart';
 import '../ui/screens/onboarding_screen.dart';
+import '../ui/screens/review_pdf_screen.dart';
 import '../ui/screens/study_screens.dart';
 import '../ui/screens/textbook_review_screen.dart';
 import '../ui/social/battles_screen.dart';
@@ -158,6 +159,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'unit/:id/review',
                     builder: (_, state) => TextbookReviewScreen(unitId: _pathId(state)),
+                    routes: [
+                      GoRoute(
+                        path: 'pdf',
+                        builder: (_, state) => ReviewPdfScreen(unitId: _pathId(state)),
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: 'chapter/:id',
