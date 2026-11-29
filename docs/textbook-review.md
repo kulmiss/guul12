@@ -53,3 +53,22 @@ items:
 
 Study → subject → unit → **Review exercise (textbook)**. Solutions stay hidden until the student
 taps **Show solution**. The review works offline after it was opened once.
+
+## Solved PDF (one per unit)
+
+1. Nova → Content → **Textbook reviews** → open the unit → Edit.
+2. **Solved PDF**: choose the file (PDF only, at most 20 MB) → Update.
+3. The app shows a PDF button in the review's top bar. The student taps it and the PDF streams
+   from the server (online only, free for every student, never public on the web).
+
+Uploading a new PDF replaces the old file (the phone fetches the new one). **Delete** on the
+field removes the PDF and the button. The PDFs are kept in the server's private storage
+(`storage/app/private/textbook-pdfs`), not in git: include `storage/` in your backups.
+
+The Grade 12 Mathematics PDFs are on your PC in
+`content/textbook/grade12/mathematics/pdf/` (Unit 1 to Unit 5).
+
+On shared hosting, PHP must accept the upload: `upload_max_filesize` and `post_max_size` of at
+least 20M (cPanel → Select PHP Version → Options). The Maths PDFs are 170–340 KB, so the usual
+default of 2M is already enough for them.
+

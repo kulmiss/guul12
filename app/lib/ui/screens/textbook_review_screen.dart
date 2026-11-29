@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -29,7 +30,17 @@ class TextbookReviewScreen extends ConsumerWidget {
     final unit = ref.watch(catalogProvider).value?.units.where((u) => u.id == unitId).firstOrNull;
     final async = ref.watch(textbookReviewProvider(unitId));
     return Scaffold(
-      appBar: AppBar(title: Text(unit == null ? l.reviewTile : l.reviewTitle(unit.number))),
+      appBar: AppBar(
+        title: Text(unit == null ? l.reviewTile : l.reviewTitle(unit.number)),
+        actions: [
+          if (async.value?.pdf != null)
+            IconButton(
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              tooltip: l.reviewPdf,
+              onPressed: () => context.push('/study/unit/$unitId/review/pdf'),
+            ),
+        ],
+      ),
       body: switch (async) {
         AsyncData(:final value) => _ReviewList(review: value, unitTitle: unit?.title),
         AsyncError(:final error) => MessageView(

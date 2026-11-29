@@ -1029,6 +1029,7 @@ class TextbookReview {
     required this.pages,
     required this.intro,
     required this.items,
+    this.pdf,
   });
 
   factory TextbookReview.fromJson(Map<String, Object?> json) => TextbookReview(
@@ -1037,6 +1038,7 @@ class TextbookReview {
     pages: asStringOrNull(json['pages']),
     intro: asStringOrNull(json['intro']),
     items: [for (final i in asList(json['items'])) ReviewItem.fromJson(asMap(i))],
+    pdf: json['pdf'] is Map ? ReviewPdf.fromJson(asMap(json['pdf'])) : null,
   );
 
   final int unitId;
@@ -1046,4 +1048,18 @@ class TextbookReview {
   /// Formulas or conventions the solutions use (as in the book).
   final String? intro;
   final List<ReviewItem> items;
+
+  /// The solved PDF (opened online), or null when staff have not uploaded one.
+  final ReviewPdf? pdf;
+}
+
+/// The solved PDF of a review exercise. [version] changes with every new upload.
+class ReviewPdf {
+  const ReviewPdf({required this.version, required this.bytes});
+
+  factory ReviewPdf.fromJson(Map<String, Object?> json) =>
+      ReviewPdf(version: asString(json['version']), bytes: asInt(json['bytes']));
+
+  final String version;
+  final int bytes;
 }

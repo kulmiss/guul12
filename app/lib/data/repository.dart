@@ -332,6 +332,20 @@ class Repository {
     }
   }
 
+  /// Where the viewer streams a review's solved PDF from, with this install's sign-in. Throws
+  /// [ApiException] (offline) when no account could be made yet.
+  Future<({Uri uri, Map<String, String> headers})> reviewPdfSource(
+    int unitId,
+    ReviewPdf pdf,
+  ) async {
+    await ensureSession();
+    final token = await tokens.readToken();
+    return (
+      uri: api.address('units/$unitId/review/pdf', {'v': pdf.version}),
+      headers: {'Authorization': 'Bearer ${token ?? ''}', 'Accept': 'application/pdf'},
+    );
+  }
+
   Future<ChapterContent> downloadChapter(int id) async {
     final json = await _authed(() => api.get('chapters/$id'));
     await db.saveChapter(id, json, _clock());

@@ -405,7 +405,12 @@ void main() {
   for (final dark in [false, true]) {
     final file = 'textbook_review_phone_${dark ? 'dark' : 'light'}.png';
     testWidgets(file, (tester) async {
-      final server = richServer()..reviews[11] = sampleReview();
+      // With a solved PDF uploaded: the PDF button shows in the app bar.
+      final server = richServer()
+        ..reviews[11] = {
+          ...sampleReview(),
+          'pdf': {'version': 'v1', 'bytes': 1000},
+        };
       await pumpGuul(
         tester,
         server: server,
