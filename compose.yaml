@@ -16,7 +16,7 @@ services:
     # composer install first: quick when nothing changed, and a fresh copy starts without extra steps.
     command: >-
       sh -c "composer install --no-interaction --no-progress
-      && php artisan serve --host=0.0.0.0 --port=8000"
+      && php artisan serve --host=0.0.0.0 --port=8000 --no-reload"
     working_dir: /var/www/backend
     volumes:
       - ./:/var/www
@@ -24,7 +24,8 @@ services:
     ports:
       - "${APP_PORT:-8000}:8000"
     environment:
-      # Several requests at once (the app loads a few things together).
+      # Several requests at once (the app loads a few things together). Needs --no-reload above, so after
+      # changing backend/.env run: docker compose restart app
       PHP_CLI_SERVER_WORKERS: "4"
     depends_on:
       db:
