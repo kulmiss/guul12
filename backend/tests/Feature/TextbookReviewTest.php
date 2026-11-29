@@ -12,6 +12,7 @@ use App\Models\User;
 use Database\Seeders\CurriculumSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -156,6 +157,21 @@ YAML;
         $this->assertSame(1, $moved->get('reviews_created'));
         $this->assertSame(1, $moved->get('reviews_removed'));
         $this->assertSame([2], TextbookReview::query()->with('unit')->get()->pluck('unit.number')->all());
+    }
+
+    public function test_importing_again_keeps_the_pdf_uploaded_in_nova(): void
+    {
+        Storage::fake(TextbookReview::PDF_DISK);
+        $this->importer()->import($this->importer()->load($this->folder));
+        Storage::disk(TextbookReview::PDF_DISK)->put('textbook-pdfs/u1.pdf', '%PDF-1.4');
+        TextbookReview::query()->sole()->forceFill(['pdf_path' => 'textbook-pdfs/u1.pdf', 'pdf_bytes' => 8])->save();
+
+        $this->write('grade12/mathematics/review-u1.yaml', str_replace('$2, 4, 6, 8, 10$', '$2,\\ 4,\\ 6,\\ 8,\\ 10$', self::GOOD));
+        $this->assertSame(1, $this->importer()->import($this->importer()->load($this->folder))->get('reviews_updated'));
+
+        $review = TextbookReview::query()->sole();
+        $this->assertSame('textbook-pdfs/u1.pdf', $review->pdf_path);
+        $this->assertTrue(Storage::disk(TextbookReview::PDF_DISK)->exists('textbook-pdfs/u1.pdf'));
     }
 
     public function test_bad_files_are_refused_with_clear_reasons(): void

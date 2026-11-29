@@ -130,6 +130,7 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
             Resources\Battle::class,
             Resources\Summary::class,
             Resources\SolvedExercise::class,
+            Resources\TextbookReview::class,
             Resources\Flashcard::class,
             Resources\Passage::class,
             Resources\AppSetting::class,

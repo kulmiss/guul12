@@ -50,6 +50,7 @@ class NovaMenu
                 MenuItem::resource(Resources\Subject::class),
                 MenuItem::resource(Resources\Summary::class),
                 MenuItem::resource(Resources\SolvedExercise::class),
+                MenuItem::resource(Resources\TextbookReview::class),
                 MenuItem::resource(Resources\Flashcard::class),
                 MenuItem::resource(Resources\Passage::class),
                 MenuItem::resource(Resources\QuestionOption::class),

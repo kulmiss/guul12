@@ -42,6 +42,9 @@ class ApiClient {
   Uri _uri(String path, [Map<String, String>? query]) =>
       Uri.parse('$baseUrl/api/v1/$path').replace(queryParameters: query);
 
+  /// The full address of an API path, for a download done by another package (the PDF viewer).
+  Uri address(String path, [Map<String, String>? query]) => _uri(path, query);
+
   Future<Map<String, Object?>> get(String path, {Map<String, String>? query, bool auth = true}) =>
       _send('GET', path, query: query, auth: auth);
 
