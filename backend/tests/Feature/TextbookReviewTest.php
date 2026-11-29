@@ -205,7 +205,7 @@ YAML;
             $this->errorsFor(str_replace('f: [3, 4]', 'f: [3, 4, 5]', self::GOOD)),
         );
         $this->assertContains(
-            'grade12/mathematics/unit1.yaml: unexpected file (use grade<N>/<subject>/review-u<unit>.yaml)',
+            'grade12/mathematics/unit1.yaml: unexpected file (use grade<N>/<subject>/review-u<unit>.yaml, and review-u<unit>.pdf for its solved PDF)',
             $this->errorsFor(self::GOOD, 'grade12/mathematics/unit1.yaml'),
         );
         $this->assertContains(

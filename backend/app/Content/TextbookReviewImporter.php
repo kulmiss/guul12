@@ -6,12 +6,14 @@ use App\Models\TextbookReview;
 use App\Models\Unit;
 use Database\Seeders\CurriculumSeeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
 /**
  * Imports the solved textbook review exercises: one file per unit, at
- * <folder>/grade<N>/<subject code>/review-u<unit number>.yaml.
+ * <folder>/grade<N>/<subject code>/review-u<unit number>.yaml, and its solved PDF when
+ * review-u<unit number>.pdf sits next to it (no PDF file: a PDF uploaded in Nova is kept).
  *
  * Every file is checked first; if any file has a problem nothing is written. Importing again
  * changes only what changed, and a unit whose file is gone loses its review exercise.
@@ -25,6 +27,9 @@ final class TextbookReviewImporter
 
     private const PART_KEYS = ['ref', 'question', 'note', 'steps', 'answer'];
 
+    /** The same limit as the Nova upload. */
+    private const PDF_MAX_BYTES = 20 * 1024 * 1024;
+
     /**
      * @param  list<string>  $subjectCodes
      */
@@ -33,7 +38,7 @@ final class TextbookReviewImporter
     /**
      * Checks every file and returns what would be stored, by unit key "grade|subject|unit".
      *
-     * @return array<string, array{grade: int, subject: string, unit: int, book: string, pages: ?string, intro: ?string, items: list<array<string, mixed>>}>
+     * @return array<string, array{grade: int, subject: string, unit: int, book: string, pages: ?string, intro: ?string, items: list<array<string, mixed>>, pdf: ?string}>
      *
      * @throws ContentInvalid
      */
@@ -45,12 +50,23 @@ final class TextbookReviewImporter
             throw new ContentInvalid(["Textbook folder not found: {$folder}"], []);
         }
 
-        $files = glob(rtrim($folder, '/').'/*/*/*') ?: [];
+        // Folders inside a subject folder (old copies, notes) are not looked at.
+        $files = array_values(array_filter(glob(rtrim($folder, '/').'/*/*/*') ?: [], 'is_file'));
         sort($files);
+        $pdfs = [];
         foreach ($files as $file) {
             $relative = substr($file, strlen(rtrim($folder, '/')) + 1);
+            if (preg_match('#^grade(\d{1,2})/([a-z_]+)/review-u(\d{1,2})\.pdf$#', $relative, $m) === 1) {
+                if (! $this->isPdf($file)) {
+                    $errors[] = "{$relative}: not a PDF file";
+                } else {
+                    $pdfs[((int) $m[1]).'|'.$m[2].'|'.((int) $m[3])] = [$relative, $file, $m[3]];
+                }
+
+                continue;
+            }
             if (preg_match('#^grade(\d{1,2})/([a-z_]+)/review-u(\d{1,2})\.yaml$#', $relative, $m) !== 1) {
-                $errors[] = "{$relative}: unexpected file (use grade<N>/<subject>/review-u<unit>.yaml)";
+                $errors[] = "{$relative}: unexpected file (use grade<N>/<subject>/review-u<unit>.yaml, and review-u<unit>.pdf for its solved PDF)";
 
                 continue;
             }
@@ -80,7 +96,14 @@ final class TextbookReviewImporter
                 $errors[] = "{$relative}: {$error}";
             }
             if ($review !== null && $fileErrors === []) {
-                $reviews["{$grade}|{$subject}|{$unit}"] = ['grade' => $grade, 'subject' => $subject, 'unit' => $unit, ...$review];
+                $reviews["{$grade}|{$subject}|{$unit}"] = ['grade' => $grade, 'subject' => $subject, 'unit' => $unit, ...$review, 'pdf' => null];
+            }
+        }
+        foreach ($pdfs as $key => [$relative, $file, $unit]) {
+            if (! is_file(dirname($file)."/review-u{$unit}.yaml")) {
+                $errors[] = "{$relative}: there is no review-u{$unit}.yaml for this PDF";
+            } elseif (isset($reviews[$key])) {
+                $reviews[$key]['pdf'] = $file;
             }
         }
 
@@ -97,7 +120,7 @@ final class TextbookReviewImporter
     /**
      * Writes the checked reviews. Every unit must already exist (run content:import first).
      *
-     * @param  array<string, array{grade: int, subject: string, unit: int, book: string, pages: ?string, intro: ?string, items: list<array<string, mixed>>}>  $reviews
+     * @param  array<string, array{grade: int, subject: string, unit: int, book: string, pages: ?string, intro: ?string, items: list<array<string, mixed>>, pdf: ?string}>  $reviews
      *
      * @throws ContentInvalid
      */
@@ -119,39 +142,100 @@ final class TextbookReviewImporter
 
                 continue;
             }
-            $targets[$key] = $unit->first();
+            $targets[$key] = $unit->sole();
         }
         if ($errors !== []) {
             throw new ContentInvalid($errors, []);
         }
 
-        DB::transaction(function () use ($reviews, $targets, $report): void {
-            $kept = [];
-            foreach ($reviews as $key => $review) {
-                /** @var Unit $unit */
-                $unit = $targets[$key];
-                $row = TextbookReview::query()->firstOrNew(['unit_id' => $unit->id]);
-                $row->fill([
-                    'book' => $review['book'],
-                    'pages' => $review['pages'],
-                    'intro' => $review['intro'],
-                    'items' => $review['items'],
-                    'question_count' => count($review['items']),
-                ]);
-                $report->count($row->exists ? ($row->isDirty() ? 'reviews_updated' : 'reviews_unchanged') : 'reviews_created');
-                if (! $row->exists || $row->isDirty()) {
-                    $row->save();
+        // PDFs are copied first under a name made from their content, so an unchanged PDF keeps
+        // its name (and the phones their copy). A copy the database does not take is removed.
+        $disk = Storage::disk(TextbookReview::PDF_DISK);
+        $stored = [];
+        $copied = [];
+        foreach ($reviews as $key => $review) {
+            if ($review['pdf'] === null) {
+                continue;
+            }
+            $path = sprintf('%s/review-g%d-%s-u%d-%s.pdf', TextbookReview::PDF_DIR, $review['grade'], $review['subject'],
+                $review['unit'], substr((string) hash_file('sha256', $review['pdf']), 0, 16));
+            if (! $disk->exists($path)) {
+                $stream = fopen($review['pdf'], 'rb');
+                $written = $stream !== false && $disk->writeStream($path, $stream);
+                if (is_resource($stream)) {
+                    fclose($stream);
                 }
-                $kept[] = $row->id;
+                if (! $written) {
+                    $disk->delete($copied);
+                    throw new ContentInvalid(["Could not store {$review['pdf']} (check the storage folder can be written)."], []);
+                }
+                $copied[] = $path;
             }
+            $stored[$key] = ['path' => $path, 'bytes' => (int) filesize($review['pdf'])];
+        }
 
-            foreach (TextbookReview::query()->whereNotIn('id', $kept)->get() as $gone) {
-                $gone->delete();
-                $report->count('reviews_removed');
-            }
-        });
+        try {
+            DB::transaction(fn () => $this->write($reviews, $targets, $stored, $report));
+        } catch (\Throwable $e) {
+            $disk->delete($copied);
+            throw $e;
+        }
 
         return $report;
+    }
+
+    /**
+     * @param  array<string, array{grade: int, subject: string, unit: int, book: string, pages: ?string, intro: ?string, items: list<array<string, mixed>>, pdf: ?string}>  $reviews
+     * @param  array<string, Unit>  $targets
+     * @param  array<string, array{path: string, bytes: int}>  $stored
+     */
+    private function write(array $reviews, array $targets, array $stored, ImportReport $report): void
+    {
+        $kept = [];
+        foreach ($reviews as $key => $review) {
+            /** @var Unit $unit */
+            $unit = $targets[$key];
+            $row = TextbookReview::query()->firstOrNew(['unit_id' => $unit->id]);
+            $row->fill([
+                'book' => $review['book'],
+                'pages' => $review['pages'],
+                'intro' => $review['intro'],
+                'items' => $review['items'],
+                'question_count' => count($review['items']),
+            ]);
+            $report->count($row->exists ? ($row->isDirty() ? 'reviews_updated' : 'reviews_unchanged') : 'reviews_created');
+            $pdf = $stored[$key] ?? null;
+            if ($pdf !== null) {
+                $report->count($row->pdf_path === $pdf['path'] ? 'pdfs_unchanged' : ($row->pdf_path === null ? 'pdfs_added' : 'pdfs_updated'));
+                $row->forceFill(['pdf_path' => $pdf['path'], 'pdf_bytes' => $pdf['bytes']]);
+            }
+            if (! $row->exists || $row->isDirty()) {
+                $row->save();
+            }
+            $kept[] = $row->id;
+        }
+
+        foreach (TextbookReview::query()->whereNotIn('id', $kept)->get() as $gone) {
+            $gone->delete();
+            $report->count('reviews_removed');
+        }
+    }
+
+    /** A real PDF: starts with "%PDF-" and is not bigger than the Nova limit. */
+    private function isPdf(string $file): bool
+    {
+        $size = filesize($file);
+        if ($size === false || $size < 5 || $size > self::PDF_MAX_BYTES) {
+            return false;
+        }
+        $handle = fopen($file, 'rb');
+        if ($handle === false) {
+            return false;
+        }
+        $head = fread($handle, 5);
+        fclose($handle);
+
+        return $head === '%PDF-';
     }
 
     /**
