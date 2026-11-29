@@ -61,7 +61,6 @@ Then make your Nova account. Run `docker compose exec app php artisan tinker` an
 |---|---|
 | http://localhost:8000 | Website |
 | http://localhost:8000/nova | Nova |
-| 127.0.0.1:3307 (user `guul` / `guul`) | Database, for HeidiSQL or DBeaver |
 
 ### 5. Flutter inside WSL (one time)
 
@@ -141,12 +140,28 @@ Stop the backend at the end of the day with `docker compose stop`. Your data sta
 | Nova tests | `docker compose exec app php artisan test --testsuite=Nova` |
 | Logs | `docker compose logs -f app` |
 | Backup of the dev database | `docker compose exec app php artisan guul:backup` |
+| Database shell | `docker compose exec db mysql -uguul -pguul guul12` |
 | Start the database again from empty | `docker compose down -v`, then setup step 4 (**deletes all local data**) |
+
+## Database tool (HeidiSQL, DBeaver)
+
+The database has no port on the PC by default. To get one, make `compose.override.yaml` next to
+`compose.yaml` (it is in `.gitignore`), with a free port, for example 3310:
+
+```yaml
+services:
+  db:
+    ports:
+      - "127.0.0.1:3310:3306"
+```
+
+Then run `docker compose up -d` and connect to 127.0.0.1:3310 with user `guul` and password `guul`.
 
 ## Problems
 
 | Problem | Fix |
 |---|---|
-| "port 8000 is already allocated" | An old `php artisan serve` still runs in WSL. Stop it with Ctrl+C in its window, or run `pkill -f "artisan serve"`. |
+| "ports are not available" or "port … is already allocated" for 8000 | An old `php artisan serve` still runs in WSL. Stop it with Ctrl+C in its window, or run `pkill -f "artisan serve"`. |
+| 8000 is used by another Docker project | Start with another port: `APP_PORT=8010 docker compose up -d`. The browser then uses http://localhost:8010. For the phone use `adb reverse tcp:8000 tcp:8010`: the app keeps `API_BASE_URL=http://127.0.0.1:8000`. |
 | Permission errors on `vendor/` or `storage/` | Your WSL user is not 1000. Run `id -u`, then `UID=$(id -u) GID=$(id -g) docker compose up -d --build`. |
 | The phone app says it is offline | Run `adb reverse tcp:8000 tcp:8000` again after every reconnect, and check that `docker compose ps` shows `app` running. |
