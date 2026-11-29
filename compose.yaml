@@ -20,8 +20,9 @@ services:
     working_dir: /var/www/backend
     volumes:
       - ./:/var/www
+    # Another port when 8000 is taken on the PC: APP_PORT=8010 docker compose up -d (docs/docker.md).
     ports:
-      - "8000:8000"
+      - "${APP_PORT:-8000}:8000"
     environment:
       # Several requests at once (the app loads a few things together).
       PHP_CLI_SERVER_WORKERS: "4"
@@ -38,9 +39,8 @@ services:
       MYSQL_ROOT_PASSWORD: guul-root
     volumes:
       - dbdata:/var/lib/mysql
-    # For a database tool on the PC (HeidiSQL, DBeaver): 127.0.0.1:3307.
-    ports:
-      - "127.0.0.1:3307:3306"
+    # No port on the PC: a fixed port can already be taken there (3307 was, on the secondary PC).
+    # For a database tool, see "Database tool" in docs/docker.md.
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uguul", "-pguul"]
       interval: 5s

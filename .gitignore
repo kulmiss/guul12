@@ -40,3 +40,5 @@ node_modules/
 *.sql
 *.sql.gz
 *.sqlite.gz
+# Personal Docker tweaks (docs/docker.md)
+compose.override.yaml
