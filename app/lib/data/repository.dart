@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import '../domain/exam.dart';
 import '../domain/exam_builder.dart';
 import '../domain/study_plan.dart';
+import '../services/device_key.dart';
 import 'api_client.dart';
 import 'local_db.dart';
 import 'models.dart';
@@ -29,6 +30,9 @@ abstract final class Keys {
   static const planMinutes = 'plan_minutes';
   static const planToday = 'plan_today';
   static const lastPremiumUntil = 'premium_last_until';
+
+  /// The phone code last given to the server for this account (sent once per account).
+  static const deviceKeySent = 'device_key_sent';
 }
 
 /// Today's plan as saved on the phone, so it does not change while the student works on it.
@@ -60,11 +64,15 @@ class Repository {
     required this.db,
     required this.tokens,
     DateTime Function()? clock,
+    this.deviceKey = const NoDeviceKey(),
   }) : _clock = clock ?? DateTime.now;
 
   final ApiClient api;
   final LocalDb db;
   final TokenStore tokens;
+
+  /// The phone's one-way code, for the invite rule "a friend counts on a NEW phone".
+  final DeviceKey deviceKey;
   final DateTime Function() _clock;
 
   /// The repository's clock (tests replace it).
@@ -86,18 +94,40 @@ class Repository {
 
   /// Makes sure this install has an account and a token. Works silently; throws [ApiException] when offline.
   Future<void> ensureSession({String platform = 'android', String? appVersion}) async {
-    if (await tokens.readToken() != null) return;
+    if (await tokens.readToken() != null) {
+      await _sendDeviceKeyOnce();
+      return;
+    }
     await _register(platform, appVersion);
   }
 
   Future<void> _register(String platform, String? appVersion) async {
+    final key = await deviceKey.read();
     final json = await api.post('auth/device', {
       'install_id': await tokens.installId(),
       'platform': platform,
       'app_version': ?appVersion,
+      'device_key': ?key,
     }, auth: false);
     await tokens.writeToken(asString(json['token']));
+    await db.writeString(Keys.deviceKeySent, key ?? '');
     await _saveServerProfile(asMap(json['user']));
+  }
+
+  /// Apps installed before the invite check give the server their phone code once. Offline or
+  /// a server error: tried again on the next sync.
+  Future<void> _sendDeviceKeyOnce() async {
+    final key = await deviceKey.read();
+    if (key == null || await db.readString(Keys.deviceKeySent) == key) return;
+    try {
+      await _authed(
+        () async =>
+            api.post('device-key', {'install_id': await tokens.installId(), 'device_key': key}),
+      );
+    } on ApiException {
+      return; // Never blocks the sync.
+    }
+    await db.writeString(Keys.deviceKeySent, key);
   }
 
   /// Runs [call]; if the token was rejected (e.g. account merged elsewhere), registers again once and retries.
@@ -604,10 +634,17 @@ class Repository {
       ReferralInfo.fromJson(asMap((await _authed(() => api.get('referral')))['referral']));
 
   /// Enter the code of the friend who invited me. Throws [ApiException]
-  /// (not_found, own_code, already_invited, too_late).
-  Future<ReferralInfo> enterReferralCode(String code) async => ReferralInfo.fromJson(
-    asMap((await _authed(() => api.post('referral', {'code': code})))['referral']),
-  );
+  /// (not_found, own_code, already_invited, too_late, phone_used; phone_unknown when this phone
+  /// cannot give its code, so the server could not check it is a new phone).
+  Future<ReferralInfo> enterReferralCode(String code) async {
+    final key = await deviceKey.read();
+    if (key == null) throw const ApiException(status: 0, code: 'phone_unknown');
+    return ReferralInfo.fromJson(
+      asMap(
+        (await _authed(() => api.post('referral', {'code': code, 'device_key': key})))['referral'],
+      ),
+    );
+  }
 
   /// Today's daily challenge (online only).
   Future<DailyChallengeInfo> dailyChallenge() async =>

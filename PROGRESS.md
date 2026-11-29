@@ -1,11 +1,11 @@
 # PROGRESS
 
-📍 Textbook review exercises · Grade 12 Mathematics done (app section + 102 solved questions), PR open → next: owner review + merge, then Physics
+📍 New-phone invite check + independent re-solve · code done, PR open → next: owner review + merge, then phone test
 
 CI: unchanged while the repo is public (free). Decide again when going private (QUESTIONS #75).
 📊 This job: ▓▓▓▓▓▓▓▓▓▓ 100% done · 0% left
 📊 Whole project: ▓▓▓▓▓▓▓▓▓▓ 100% of the build done · launch waits on owner tasks
-⚠️ Waiting for: owner review + merge of the textbook review PR; repo private before the solved files go into git; real student reviews (Nova → Website reviews); exam_date in Nova; Play account, upload key, AdMob IDs, Google sign-in IDs, Nova licence on the server
+⚠️ Waiting for: owner review + merge of the new-phone PR; teacher check of docs/teacher-check-sample.csv (269 rows); phone test (claude/real-phone-test.md); repo private before the solved files go into git; exam_date in Nova; Play account, upload key, AdMob IDs, Google sign-in IDs, Nova licence on the server
 
 | Phase | Weight | Status |
 |---|---|---|
@@ -20,7 +20,10 @@ CI: unchanged while the repo is public (free). Decide again when going private (
 | Landing redesign (owner feedback) | — | ✅ merged (PRs #8–#11) |
 | App polish 2: Home cards + Statistics | — | ✅ merged (PR #12) |
 | Bug fix: TLS errors count as offline | — | ✅ merged (PR #13) |
-| Textbook review exercises (decision #44) | — | Grade 12 Mathematics ✅ (PR); other subjects next |
+| Textbook review exercises (decision #44) | — | Grade 12 Mathematics ✅ merged (PR #14/#16); other subjects next |
+| Bug hunt (PR #15 → #16) + migration fix (PR #17) | — | ✅ merged |
+| Independent re-solve: 2,460 questions + 102 review exercises | — | ✅ all agree (content/quality/resolve-2026-11-29.json) |
+| New-phone invite check (QUESTIONS #40, DECISIONS #83) | — | ✅ code done — PR open |
 
 ## App polish 2 steps (PR #12, QUESTIONS #76)
 

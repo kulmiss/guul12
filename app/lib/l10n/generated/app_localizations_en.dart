@@ -1474,9 +1474,9 @@ class AppLocalizationsEn extends AppLocalizations {
       friends,
       locale: localeName,
       other:
-          'When $friends friends you invite each answer $answers questions within $qualifyDays days, you get $days days of Premium (limit: $max a month).',
+          'When $friends friends you invite each answer $answers questions within $qualifyDays days on a new phone, you get $days days of Premium (limit: $max a month).',
       one:
-          'When a friend you invite answers $answers questions within $qualifyDays days, you get $days days of Premium (limit: $max a month).',
+          'When a friend you invite answers $answers questions within $qualifyDays days on a new phone, you get $days days of Premium (limit: $max a month).',
     );
     return '$_temp0';
   }
@@ -1542,6 +1542,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inviteErrorTooLate => 'Codes can only be used in your first days with the app.';
+
+  @override
+  String get inviteErrorPhoneUsed =>
+      'Invites count only on a new phone. This phone was already used with Guul 12.';
+
+  @override
+  String get inviteErrorPhoneUnknown =>
+      'This phone can\'t be checked for invites. Please update the app and try again.';
 
   @override
   String get inviteOffline => 'Invites need the internet.';

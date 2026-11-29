@@ -10,6 +10,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $inviter_id
  * @property int $invitee_id
+ * @property string|null $invitee_phone keyed hash of the friend's phone (Device::hashHardwareKey)
  * @property string $status pending, valid or expired
  * @property Carbon|null $valid_at
  * @property int|null $premium_grant_id
@@ -26,7 +27,7 @@ class Referral extends Model
 
     public const EXPIRED = 'expired';
 
-    protected $fillable = ['inviter_id', 'invitee_id', 'status', 'valid_at', 'premium_grant_id'];
+    protected $fillable = ['inviter_id', 'invitee_id', 'invitee_phone', 'status', 'valid_at', 'premium_grant_id'];
 
     /**
      * @return array<string, string>

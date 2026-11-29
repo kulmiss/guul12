@@ -2435,7 +2435,7 @@ abstract class AppLocalizations {
   /// Rule with reward (owner, QUESTIONS #40)
   ///
   /// In en, this message translates to:
-  /// **'{friends, plural, =1{When a friend you invite answers {answers} questions within {qualifyDays} days, you get {days} days of Premium (limit: {max} a month).} other{When {friends} friends you invite each answer {answers} questions within {qualifyDays} days, you get {days} days of Premium (limit: {max} a month).}}'**
+  /// **'{friends, plural, =1{When a friend you invite answers {answers} questions within {qualifyDays} days on a new phone, you get {days} days of Premium (limit: {max} a month).} other{When {friends} friends you invite each answer {answers} questions within {qualifyDays} days on a new phone, you get {days} days of Premium (limit: {max} a month).}}'**
   String inviteRewardRule(int friends, int answers, int qualifyDays, int days, int max);
 
   /// Counted friends toward the next reward
@@ -2533,6 +2533,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Codes can only be used in your first days with the app.'**
   String get inviteErrorTooLate;
+
+  /// Error when the friend's phone already had another Guul 12 account or invite
+  ///
+  /// In en, this message translates to:
+  /// **'Invites count only on a new phone. This phone was already used with Guul 12.'**
+  String get inviteErrorPhoneUsed;
+
+  /// Error when the phone could not give its one-way code
+  ///
+  /// In en, this message translates to:
+  /// **'This phone can\'t be checked for invites. Please update the app and try again.'**
+  String get inviteErrorPhoneUnknown;
 
   /// Offline
   ///

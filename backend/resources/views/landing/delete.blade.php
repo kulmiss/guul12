@@ -16,6 +16,7 @@
         <li>Tap <strong>Delete my account</strong> and confirm.</li>
     </ol>
     <p>Your account, study profile, answers, results, bookmarks, nickname, battles and invites are deleted from our server straight away, and the app is reset on your phone.</p>
+    <p>One thing stays: if your phone already counted for a friend’s invite, we keep its scrambled one-way phone code (not linked to you), so one phone cannot earn invite rewards twice.</p>
 
     <h2>Without the app</h2>
     @if ($email !== null)

@@ -15,6 +15,12 @@ Add one cron line on the server (it runs backups, the watchdog and the quality g
 | `quality:promote` | every night 03:15 | Beta questions with enough clean answers become Published |
 | `queue:work --stop-when-empty` | every minute | Background work started from Nova (big question changes, "Run backup now"); stops when there is nothing to do |
 
+## Keep APP_KEY the same
+
+`APP_KEY` in `.env` also scrambles the phone codes used for the invite rule "a friend counts on a new
+phone" (DECISIONS #83). Never change it on the live server: with a new key, phones that already
+counted would look new again. Keep a copy of `.env` in your private backups (never in git).
+
 ## Branding logos
 
 Logos uploaded in Nova → Settings → Branding are stored in `storage/app/public/branding` and served from `/storage/branding/…`. Run once on the server: `php artisan storage:link`.

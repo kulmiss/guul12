@@ -26,7 +26,7 @@ void main() {
     expect(find.text('Q4WX7P'), findsOneWidget);
     expect(
       find.text(
-        'When 3 friends you invite each answer 20 questions within 14 days, you get 7 days of Premium (limit: 2 a month).',
+        'When 3 friends you invite each answer 20 questions within 14 days on a new phone, you get 7 days of Premium (limit: 2 a month).',
       ),
       findsOneWidget,
     );
@@ -47,6 +47,13 @@ void main() {
     await tester.enterText(find.byType(TextField), 'nope99');
     await tapOn(tester, find.text('Use code'));
     expect(find.text('No student has this code.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'usedph');
+    await tapOn(tester, find.text('Use code'));
+    expect(
+      find.text('Invites count only on a new phone. This phone was already used with Guul 12.'),
+      findsOneWidget,
+    );
 
     await tester.enterText(find.byType(TextField), 'friend');
     await tapOn(tester, find.text('Use code'));
@@ -85,7 +92,7 @@ void main() {
     await tapOn(tester, find.text('Invite friends'));
     expect(
       find.text(
-        'When a friend you invite answers 20 questions within 14 days, you get 7 days of Premium (limit: 2 a month).',
+        'When a friend you invite answers 20 questions within 14 days on a new phone, you get 7 days of Premium (limit: 2 a month).',
       ),
       findsOneWidget,
     );

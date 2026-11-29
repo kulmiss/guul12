@@ -70,7 +70,8 @@ class ReferralTest extends TestCase
         $friend = User::factory()->create();
         $code = $this->codeOf($inviter);
         Sanctum::actingAs($friend);
-        $this->postJson('/api/v1/referral', ['code' => $code])->assertCreated();
+        // Each friend on their own new phone (the phone's one-way code, as the app sends it).
+        $this->postJson('/api/v1/referral', ['code' => $code, 'device_key' => hash('sha256', 'phone-'.$friend->id)])->assertCreated();
 
         return $friend;
     }
@@ -102,28 +103,28 @@ class ReferralTest extends TestCase
     {
         $inviter = User::factory()->create();
         $code = $this->codeOf($inviter);
-        $this->postJson('/api/v1/referral', ['code' => $code])->assertStatus(409)->assertJsonPath('code', 'own_code');
+        $this->postJson('/api/v1/referral', ['code' => $code, 'device_key' => $phone = hash('sha256', 'phone-x')])->assertStatus(409)->assertJsonPath('code', 'own_code');
 
         $friend = User::factory()->create();
         Sanctum::actingAs($friend);
-        $this->postJson('/api/v1/referral', ['code' => 'ZZZZZZ'])->assertNotFound()->assertJsonPath('code', 'not_found');
-        $this->postJson('/api/v1/referral', ['code' => ' '.strtolower($code).' '])->assertCreated()
+        $this->postJson('/api/v1/referral', ['code' => 'ZZZZZZ', 'device_key' => $phone])->assertNotFound()->assertJsonPath('code', 'not_found');
+        $this->postJson('/api/v1/referral', ['code' => ' '.strtolower($code).' ', 'device_key' => $phone])->assertCreated()
             ->assertJsonPath('referral.can_enter_code', false);
-        $this->postJson('/api/v1/referral', ['code' => $code])->assertStatus(409)->assertJsonPath('code', 'already_invited');
+        $this->postJson('/api/v1/referral', ['code' => $code, 'device_key' => $phone])->assertStatus(409)->assertJsonPath('code', 'already_invited');
         $this->assertSame(1, $this->codeOfSummary($inviter)['pending']);
 
         // Too late: more than 7 days after first opening the app.
         $old = User::factory()->create(['created_at' => Carbon::now()->subDays(8)]);
         Sanctum::actingAs($old);
         $this->getJson('/api/v1/referral')->assertJsonPath('referral.can_enter_code', false);
-        $this->postJson('/api/v1/referral', ['code' => $code])->assertStatus(409)->assertJsonPath('code', 'too_late');
+        $this->postJson('/api/v1/referral', ['code' => $code, 'device_key' => hash('sha256', 'phone-y')])->assertStatus(409)->assertJsonPath('code', 'too_late');
 
         // Staff codes do not work.
         $staff = User::factory()->create();
         $staffCode = $this->codeOf($staff);
         $staff->forceFill(['role' => UserRole::SuperAdmin])->save();
         Sanctum::actingAs(User::factory()->create());
-        $this->postJson('/api/v1/referral', ['code' => $staffCode])->assertNotFound();
+        $this->postJson('/api/v1/referral', ['code' => $staffCode, 'device_key' => hash('sha256', 'phone-z')])->assertNotFound();
     }
 
     /**

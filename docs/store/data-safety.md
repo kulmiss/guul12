@@ -33,7 +33,7 @@ question text, no user data, and acts as our service provider).
 | App activity → **App interactions** | Yes | Yes | Required | App functionality, Analytics (ours); Advertising, Analytics (AdMob) | Answers, results, bookmarks, battles; AdMob records ad taps and views. |
 | App activity → **Other user-generated content** | Yes | No | Optional | App functionality | Reports about questions (the text a student writes). |
 | App info and performance → **Diagnostics** | Yes | Yes | Required | Analytics, Fraud prevention (AdMob) | Collected by the Google Mobile Ads SDK only. We use no crash or analytics SDK. |
-| Device or other IDs → **Device or other IDs** | Yes | Yes | Required | App functionality (ours); Advertising, Analytics, Fraud prevention (AdMob) | A scrambled random install ID (ours); the Android advertising ID (AdMob). |
+| Device or other IDs → **Device or other IDs** | Yes | Yes | Required | App functionality, Fraud prevention (ours); Advertising, Analytics, Fraud prevention (AdMob) | A scrambled random install ID (ours); a one-way keyed code of the Android ID, only for the invite rule "a friend counts on a new phone" (ours); the Android advertising ID (AdMob). |
 
 Everything else is **not collected**: contacts, precise location, photos, videos, audio, files, calendar,
 messages, web history, health, fitness, installed apps, credit card or bank details, race, religion,

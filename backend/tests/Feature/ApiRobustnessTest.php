@@ -139,7 +139,7 @@ class ApiRobustnessTest extends TestCase
 
         /** @var array<string, array{0: string, 1: string, 2: array<string, mixed>}> $good */
         $good = [
-            'device' => ['POST', '/api/v1/auth/device', ['install_id' => '6a1f1f0e-7b9b-4f3e-9d39-1f2a3b4c5d6e', 'platform' => 'android', 'app_version' => '1.0.0']],
+            'device' => ['POST', '/api/v1/auth/device', ['install_id' => '6a1f1f0e-7b9b-4f3e-9d39-1f2a3b4c5d6e', 'platform' => 'android', 'app_version' => '1.0.0', 'device_key' => str_repeat('ab', 32)]],
             'google' => ['POST', '/api/v1/auth/google', ['id_token' => 'abc', 'install_id' => '6a1f1f0e-7b9b-4f3e-9d39-1f2a3b4c5d6e']],
             'me' => ['PATCH', '/api/v1/me', ['grade' => 12, 'stream' => 'natural', 'is_retaker' => false, 'region' => 'Somali', 'city' => 'Jigjiga',
                 'gender' => 'female', 'target_score' => 400, 'reminder_time' => '19:30', 'nickname' => 'Ayan2', 'avatar_style' => 'thumbs',
@@ -152,7 +152,8 @@ class ApiRobustnessTest extends TestCase
             'reward' => ['POST', '/api/v1/rewards', ['kind' => 'random_exam']],
             'battle' => ['POST', '/api/v1/battles', ['type' => 'friend', 'subject_id' => $subjectId]],
             'join' => ['POST', '/api/v1/battles/join', ['code' => 'ABC123']],
-            'referral' => ['POST', '/api/v1/referral', ['code' => 'ABC123']],
+            'referral' => ['POST', '/api/v1/referral', ['code' => 'ABC123', 'device_key' => str_repeat('ab', 32)]],
+            'device key' => ['POST', '/api/v1/device-key', ['install_id' => '6a1f1f0e-7b9b-4f3e-9d39-1f2a3b4c5d6e', 'device_key' => str_repeat('cd', 32)]],
             'report' => ['POST', '/api/v1/questions/'.$question->id.'/reports', ['reason' => 'typo', 'note' => 'x']],
             'nickname report' => ['POST', '/api/v1/nickname-reports', ['ref' => 'x', 'reason' => 'rude', 'note' => 'x']],
             'explain' => ['POST', '/api/v1/questions/'.$question->id.'/explain', []],

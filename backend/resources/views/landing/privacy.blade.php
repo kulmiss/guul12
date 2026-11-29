@@ -17,6 +17,7 @@
     <ul>
         <li><strong>Study profile</strong> you choose: grade, stream, region and city, gender (optional), target score and reminder time.</li>
         <li><strong>A random student ID</strong> (like ST-7K3Q9) and a scrambled code for each phone you use (made from a random install ID; it is not your phone number or IMEI).</li>
+        <li><strong>A scrambled phone code for invites</strong>: a one-way code made from the phone’s Android ID (never the ID itself, not your phone number or IMEI). It is used only to check that an invited friend is on a new phone, so one phone cannot earn invite rewards twice. When a friend’s phone has counted for an invite, we keep this code after an account is deleted, with no link to any student.</li>
         <li><strong>Your study activity</strong>: answers, practice and exam results, bookmarks, reports about questions, battles, invites and “Explain more” votes.</li>
         <li><strong>Nickname and avatar</strong>, only if you choose them. They are the only things other students can ever see (on the leaderboard and in battles).</li>
         <li><strong>Google account</strong> (only if you sign in with Google): your Google account ID and email, so you can keep your progress on a new phone.</li>
@@ -51,6 +52,6 @@
     @else
         <p>Our contact email is coming soon.</p>
     @endif
-    <p class="note">Last updated: 23 November 2026.</p>
+    <p class="note">Last updated: 29 November 2026.</p>
     </article>
 @endsection

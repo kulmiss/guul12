@@ -31,9 +31,11 @@ class AuthController extends Controller
             'install_id' => ['required', 'uuid'],
             'platform' => ['required', 'in:android,ios'],
             'app_version' => ['nullable', 'string', 'max:32'],
+            // One-way code of the phone's Android ID (for the invite rule); never the ID itself.
+            'device_key' => ['nullable', 'string', 'regex:/^[a-f0-9]{64}$/'],
         ]);
 
-        [$user, $created] = $this->accounts->registerDevice($data['install_id'], $data['platform'], $data['app_version'] ?? null);
+        [$user, $created] = $this->accounts->registerDevice($data['install_id'], $data['platform'], $data['app_version'] ?? null, $data['device_key'] ?? null);
 
         $tokenName = $this->tokenName($data['install_id']);
         $user->tokens()->where('name', $tokenName)->delete();
@@ -83,6 +85,22 @@ class AuthController extends Controller
             'merged' => $user->id !== $current->id,
             'user' => $this->me->present($user),
         ]);
+    }
+
+    /**
+     * Apps installed before the invite check send their phone code once.
+     */
+    public function deviceKey(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'install_id' => ['required', 'uuid'],
+            'device_key' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/'],
+        ]);
+        /** @var User $user */
+        $user = $request->user();
+        $this->accounts->rememberDeviceKey($user, $data['install_id'], $data['device_key']);
+
+        return response()->json(['ok' => true]);
     }
 
     public function logout(Request $request): JsonResponse
