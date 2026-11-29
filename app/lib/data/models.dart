@@ -68,6 +68,7 @@ class Subject {
     required this.isExamSubject,
     required this.icon,
     required this.sort,
+    this.grades = const [],
   });
 
   factory Subject.fromJson(Map<String, Object?> json) => Subject(
@@ -78,6 +79,9 @@ class Subject {
     isExamSubject: asBool(json['is_exam_subject']),
     icon: asStringOrNull(json['icon']),
     sort: asInt(json['sort']),
+    // Older servers and saved catalogs: none (only the grades that have units are shown).
+    grades: {for (final g in asList(json['grades'] ?? const <Object?>[])) asInt(g)}.toList()
+      ..sort(),
   );
 
   final int id;
@@ -89,6 +93,9 @@ class Subject {
   final bool isExamSubject;
   final String? icon;
   final int sort;
+
+  /// Grades the subject is taught in; a grade without units yet shows as "coming soon".
+  final List<int> grades;
 
   bool isFor(String? studentStream) =>
       stream == null || studentStream == null || stream == studentStream;
@@ -209,6 +216,10 @@ class Catalog {
           ..sort();
     return grades;
   }
+
+  /// The grade tabs of a subject: the grades it is taught in, plus any grade that has units.
+  List<int> gradeTabsFor(int subjectId, String? stream) =>
+      {...?subject(subjectId)?.grades, ...gradesFor(subjectId, stream)}.toList()..sort();
 
   List<Unit> unitsFor(int subjectId, int grade, String? stream) =>
       units.where((u) => u.subjectId == subjectId && u.grade == grade && u.isFor(stream)).toList()

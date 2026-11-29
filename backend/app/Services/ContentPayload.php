@@ -34,6 +34,8 @@ class ContentPayload
                 'code' => $s->code,
                 'name' => $s->name,
                 'stream' => $s->stream,
+                // Grades the subject is taught in; a grade without units is shown as "coming soon".
+                'grades' => $s->grades ?? [],
                 'is_exam_subject' => $s->is_exam_subject,
                 'icon' => $s->icon,
                 'sort' => $s->sort,

@@ -1,11 +1,11 @@
 # PROGRESS
 
-📍 Seed the review PDFs · code done, PR open → next: owner merges, pulls, runs content:import-textbook
+📍 Subjects check + grade placeholders · code done, PR open → next: owner merges; Grade 8 list from the owner
 
 CI: unchanged while the repo is public (free). Decide again when going private (QUESTIONS #75).
 📊 This job: ▓▓▓▓▓▓▓▓▓▓ 100% done · 0% left
 📊 Whole project: ▓▓▓▓▓▓▓▓▓▓ 100% of the build done · launch waits on owner tasks
-⚠️ Waiting for: owner merge of the PDF-import PR; teacher check of docs/teacher-check-sample.csv (269 rows); phone test (claude/real-phone-test.md); repo private before the solved files go into git; exam_date in Nova; Play account, upload key, AdMob IDs, Google sign-in IDs, Nova licence on the server
+⚠️ Waiting for: owner merge of the grade-placeholders PR; Somali Region Grade 8 exam subject list; teacher check of docs/teacher-check-sample.csv (269 rows); phone test (claude/real-phone-test.md); repo private before the solved files go into git; exam_date in Nova; Play account, upload key, AdMob IDs, Google sign-in IDs, Nova licence on the server
 
 | Phase | Weight | Status |
 |---|---|---|
@@ -25,7 +25,8 @@ CI: unchanged while the repo is public (free). Decide again when going private (
 | Independent re-solve: 2,460 questions + 102 review exercises | — | ✅ all agree (content/quality/resolve-2026-11-29.json) |
 | New-phone invite check (QUESTIONS #40, DECISIONS #83) | — | ✅ PR #18 (CI green) |
 | Review exercise solved PDF in the app (DECISIONS #84) | — | ✅ merged (PR #19 → #20) |
-| Review PDFs imported with `content:import-textbook` (DECISIONS #85) | — | ✅ code done — PR open |
+| Review PDFs imported with `content:import-textbook` (DECISIONS #85) | — | ✅ merged (PR #21) |
+| Subjects check + grade placeholders 9–12 (DECISIONS #86) | — | ✅ code done — PR open |
 
 ## App polish 2 steps (PR #12, QUESTIONS #76)
 

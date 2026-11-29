@@ -300,6 +300,27 @@
       }
     }
   },
+  "studyGradeSoon": "Grade {grade} {subject} is coming soon.",
+  "@studyGradeSoon": {
+    "description": "A grade of a subject without lessons yet",
+    "placeholders": {
+      "grade": {
+        "type": "int"
+      },
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "studyGradeOpen": "Study Grade {grade} now",
+  "@studyGradeOpen": {
+    "description": "Button: open the grade that has lessons",
+    "placeholders": {
+      "grade": {
+        "type": "int"
+      }
+    }
+  },
   "studyEmpty": "Content for this part is coming soon.",
   "@studyEmpty": {
     "description": "Nothing in this list yet"

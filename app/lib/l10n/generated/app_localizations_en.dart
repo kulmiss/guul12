@@ -215,6 +215,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String studyGradeSoon(int grade, String subject) {
+    return 'Grade $grade $subject is coming soon.';
+  }
+
+  @override
+  String studyGradeOpen(int grade) {
+    return 'Study Grade $grade now';
+  }
+
+  @override
   String get studyEmpty => 'Content for this part is coming soon.';
 
   @override

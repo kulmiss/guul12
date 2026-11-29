@@ -6,12 +6,16 @@ use App\Models\Subject;
 use Illuminate\Database\Seeder;
 
 /**
- * The exam subjects of the Ethiopian Grade 12 national exam (ESSLCE).
+ * The exam subjects of the Ethiopian Grade 12 national exam (ESSLCE), and the grades each is
+ * taught in (the exam asks Grade 9–12 content; Scholastic Aptitude is an exam-only subject).
  * Safe to run in production and to run again (it only adds or updates these rows).
  * Units and chapters come from the content import in Phase 2.
  */
 class CurriculumSeeder extends Seeder
 {
+    /** Grades of the eight subjects taught in school (MoE new curriculum). */
+    public const SCHOOL_GRADES = [9, 10, 11, 12];
+
     /**
      * code => [name, stream (null = both), icon, sort]
      *
@@ -35,6 +39,7 @@ class CurriculumSeeder extends Seeder
             Subject::query()->updateOrCreate(['code' => $code], [
                 'name' => $name,
                 'stream' => $stream,
+                'grades' => $code === 'aptitude' ? [12] : self::SCHOOL_GRADES,
                 'is_exam_subject' => true,
                 'icon' => $icon,
                 'sort' => $sort,
