@@ -4,7 +4,6 @@ namespace App\Nova\Resources;
 
 use App\Models\FeatureSwitch as FeatureSwitchModel;
 use App\Services\FeatureSwitches;
-use Illuminate\Database\Eloquent\Model;
 use Laravel\Nova\Fields\Boolean;
 use Laravel\Nova\Fields\Field;
 use Laravel\Nova\Fields\ID;
@@ -44,17 +43,5 @@ class FeatureSwitch extends Resource
             Boolean::make('On', 'enabled'),
             Text::make('Description')->nullable(),
         ];
-    }
-
-    /** @param  Model  $model */
-    public static function afterSave(NovaRequest $request, $model): void
-    {
-        app(FeatureSwitches::class)->flush();
-    }
-
-    /** @param  Model  $model */
-    public static function afterDelete(NovaRequest $request, $model): void
-    {
-        app(FeatureSwitches::class)->flush();
     }
 }

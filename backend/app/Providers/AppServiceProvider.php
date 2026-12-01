@@ -9,8 +9,11 @@ use App\Services\Ai\AnthropicProvider;
 use App\Services\Ai\ExplanationProvider;
 use App\Services\Auth\GoogleIdTokenVerifier;
 use App\Services\Auth\JwksGoogleIdTokenVerifier;
+use App\Services\Branding\Branding;
+use App\Services\FeatureSwitches;
 use App\Services\Ops\BackupService;
 use App\Services\Ops\LogStaffNotifier;
+use App\Services\Settings;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -32,6 +35,10 @@ class AppServiceProvider extends ServiceProvider
         Passkeys::ignoreRoutes();
         // Nova's service provider swaps this for bell notifications when Nova is installed.
         $this->app->singletonIf(StaffNotifier::class, LogStaffNotifier::class);
+        // One per request or queue job: their values are read from the cache once, not once per value.
+        $this->app->scoped(Settings::class);
+        $this->app->scoped(FeatureSwitches::class);
+        $this->app->scoped(Branding::class);
         $this->app->bind(GoogleIdTokenVerifier::class, function (): GoogleIdTokenVerifier {
             /** @var list<string> $audiences */
             $audiences = config('services.google.client_ids', []);
