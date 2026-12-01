@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Enums\QuestionStatus;
 use App\Enums\QuestionType;
+use App\Models\Attempt;
+use App\Models\AttemptAnswer;
 use App\Models\Question;
 use App\Models\User;
 use App\Services\Settings;
@@ -62,6 +64,48 @@ class AttemptTest extends TestCase
         $this->assertSame(1, $q1->times_correct);
         $this->assertSame(1, $q2->refresh()->times_answered);
         $this->assertSame(0, $q2->times_correct);
+    }
+
+    /** @param  list<array<string, mixed>>  $answers */
+    private function queriesToSave(array $answers): int
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->postJson('/api/v1/attempts', $this->payload($answers))->assertCreated();
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
+    }
+
+    /**
+     * Speed (bug hunt 2): saving an attempt used 2 queries per answer, so a 60-question mock was ~130
+     * queries in one transaction. Now the number of queries does not grow with the answers.
+     */
+    public function test_saving_more_answers_does_not_need_more_queries(): void
+    {
+        $questions = Question::factory()->withOptions()->count(30)->create();
+        $answers = array_values($questions->map(fn (Question $q, int $i): array => [
+            'question_id' => $q->id, 'version' => 1, 'response' => $i % 3 === 0 ? null : ($i % 2 === 0 ? 'A' : 'B'), 'time_ms' => 5000,
+        ])->all());
+        $this->queriesToSave([$answers[0]]); // warm up (settings cache)
+        $this->assertSame($this->queriesToSave([$answers[0], $answers[1], $answers[2]]), $this->queriesToSave($answers));
+
+        // Same results as one by one: stats per question, answers stored in the order sent.
+        $before = Question::query()->pluck('times_correct', 'id')->all();
+        $answered = Question::query()->pluck('times_answered', 'id')->all();
+        $attempt = $this->postJson('/api/v1/attempts', $this->payload($answers))->assertCreated()->json('attempt');
+        $this->assertSame($questions->pluck('id')->all(), array_column($attempt['answers'], 'question_id'));
+        $this->assertSame(count(array_filter(array_column($attempt['answers'], 'is_correct'))), $attempt['correct']);
+        $this->assertGreaterThan(0, $attempt['correct']);
+        foreach ($questions as $i => $q) {
+            $q->refresh();
+            $this->assertSame($answered[$q->id] + 1, $q->times_answered, "answered {$i}");
+            $this->assertSame($before[$q->id] + ($attempt['answers'][$i]['is_correct'] ? 1 : 0), $q->times_correct, "correct {$i}");
+        }
+        $rows = AttemptAnswer::query()->where('attempt_id', Attempt::query()->where('client_uuid', $attempt['client_uuid'])->value('id'))->orderBy('id')->get();
+        $this->assertSame([null, 'B', 'A'], $rows->take(3)->pluck('response')->all());
+        $this->assertSame([[1, 5000, false]], $rows->map(fn (AttemptAnswer $a): array => [$a->question_version, $a->time_ms, $a->too_fast])->unique()->values()->all());
+        $this->assertNotNull($rows->first()?->created_at);
     }
 
     public function test_times_with_an_offset_are_stored_in_utc(): void
