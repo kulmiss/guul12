@@ -29,6 +29,9 @@ Logos uploaded in Nova → Settings → Branding are stored in `storage/app/publ
 
 - Files: `backend/storage/app/backups/guul12-<UTC time>.sql.gz` (MySQL) — readable only by the server user.
 - They contain student data: **never** put them in git, email or chat. Copy them off the server over SFTP to an encrypted drive (a weekly copy is a good habit).
+- The backup holds the **database only**. Files uploaded in Nova are not in it: copy these folders off the server too (same weekly copy):
+  - `backend/storage/app/textbook-pdfs/` (solved review exercise PDFs)
+  - `backend/storage/app/public/branding/` (logos)
 - Manual backup: `php artisan guul:backup`.
 - Restore (to an empty database):
   ```bash
