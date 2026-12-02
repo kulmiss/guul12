@@ -103,6 +103,28 @@ SESSION_SECURE_COOKIE=true
 TRUSTED_PROXIES=
 ```
 
+## Deploying an update (and going back)
+
+On the server, in `backend/`:
+
+```bash
+php artisan guul:backup                          # 1. backup first
+git pull                                         # 2. new code
+composer install --no-dev --optimize-autoloader  # 3. packages (no test tools on the server)
+php artisan migrate --force                      # 4. database changes, if any
+php artisan optimize                             # 5. cache config, routes, views and events (faster)
+php artisan queue:restart                        # 6. background workers load the new code
+```
+
+Speed on the server:
+
+- **OPcache on**: cPanel → **Select PHP Version** → Extensions → tick `opcache`. PHP then keeps the
+  compiled code in memory instead of reading every file on every request.
+- After any `.env` change run `php artisan optimize` again (the cached config does not see `.env`).
+
+Going back: `git checkout <previous commit>`, then steps 3, 5 and 6. Only if the update had a
+migration: `php artisan migrate:rollback --force` **before** the checkout.
+
 ## Staff sign-in
 
 Every staff member can turn on **two-step sign-in** in Nova: user menu (top right) → **Security** →
