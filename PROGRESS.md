@@ -1,11 +1,11 @@
 # PROGRESS
 
-📍 Docker for the secondary PC · tested in Docker (389 + 100 tests), PR open → next: owner installs Docker Desktop + Flutter in WSL
-
-CI: unchanged while the repo is public (free). Decide again when going private (QUESTIONS #75).
+📍 Bug hunt + performance boost 2 · report written, PR #26 CI green → next: owner review and merge of PR #26
 📊 This job: ▓▓▓▓▓▓▓▓▓▓ 100% done · 0% left
 📊 Whole project: ▓▓▓▓▓▓▓▓▓▓ 100% of the build done · launch waits on owner tasks
-⚠️ Waiting for: owner merge of the grade-placeholders PR; Somali Region Grade 8 exam subject list; teacher check of docs/teacher-check-sample.csv (269 rows); phone test (claude/real-phone-test.md); repo private before the solved files go into git; exam_date in Nova; Play account, upload key, AdMob IDs, Google sign-in IDs, Nova licence on the server
+
+CI: unchanged while the repo is public (free). Decide again when going private (QUESTIONS #75).
+⚠️ Waiting for: owner merge of PR #26; backups of uploaded files (decide later); Somali Region Grade 8 exam subject list; teacher check of docs/teacher-check-sample.csv (269 rows); phone test (claude/real-phone-test.md); cPanel domain fix (certificate does not match guul12.kulmiss.com yet); repo private before the solved files go into git; exam_date in Nova; Play account, upload key, AdMob IDs, Google sign-in IDs, Nova licence on the server
 
 | Phase | Weight | Status |
 |---|---|---|
