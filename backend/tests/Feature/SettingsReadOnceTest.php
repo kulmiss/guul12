@@ -66,7 +66,7 @@ class SettingsReadOnceTest extends TestCase
         $settings->set('referral_premium_days', $before + 3);
         $this->assertSame($before + 3, app(Settings::class)->int('referral_premium_days'));
 
-        AppSetting::query()->where('key', 'referral_premium_days')->update(['value' => $before + 5]);
+        AppSetting::query()->where('key', 'referral_premium_days')->update(['value' => json_encode($before + 5)]); // raw query: no model cast, so JSON by hand
         app(Settings::class)->flush();
         $this->assertSame($before + 5, app(Settings::class)->int('referral_premium_days'), 'flush after a direct change');
 
