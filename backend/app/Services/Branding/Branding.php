@@ -42,6 +42,9 @@ final class Branding
 
     public const LOGO_MAX_KB = 2048;
 
+    /** A small file can claim a huge picture; decoding 4,000 × 4,000 px needs about 64 MB. */
+    public const LOGO_MAX_PIXELS = 4000 * 4000;
+
     // A new name because the stored value now also holds the version (the old one may still be cached).
     private const CACHE_KEY = 'branding.current.v2';
 
@@ -271,6 +274,9 @@ final class Branding
         $info = @getimagesizefromstring($bytes);
         if ($info === false || ! in_array($info[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG, IMAGETYPE_WEBP], true)) {
             throw new BrandingInvalid(['The logo must be a PNG, JPG or WebP picture.']);
+        }
+        if ($info[0] * $info[1] > self::LOGO_MAX_PIXELS) {
+            throw new BrandingInvalid(['The logo picture is too large (at most 4,000 × 4,000 pixels).']);
         }
         $source = @imagecreatefromstring($bytes);
         if ($source === false) {
