@@ -4,6 +4,7 @@ namespace App\Nova\Resources;
 
 use App\Enums\QuestionStatus;
 use App\Models\Summary as SummaryModel;
+use Illuminate\Validation\Rule;
 use Laravel\Nova\Fields\BelongsTo;
 use Laravel\Nova\Fields\Code;
 use Laravel\Nova\Fields\Field;
@@ -41,9 +42,9 @@ class Summary extends Resource
             Code::make('Key points', 'key_points')->json()->rules('required', 'json')->help('["Point one", "Point two"]'),
             Code::make('Formulas')->json()->rules('required', 'json')->help('[{"label":"Area of a circle","latex":"A = \\\\pi r^2"}]'),
             Markdown::make('Body')->nullable(),
-            Select::make('Status')->options(StatusOptions::all())->rules('required')->displayUsingLabels()
+            Select::make('Status')->options(StatusOptions::all())->rules('required', Rule::in(array_keys(StatusOptions::all())))->displayUsingLabels()
                 ->resolveUsing(fn ($value) => $value instanceof QuestionStatus ? $value->value : $value),
-            Text::make('Source')->nullable()->hideFromIndex(),
+            Text::make('Source')->nullable()->rules('nullable', 'max:191')->hideFromIndex(),
         ];
     }
 }

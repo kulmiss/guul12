@@ -3,6 +3,7 @@
 namespace App\Nova\Resources;
 
 use App\Models\QuestionOption as QuestionOptionModel;
+use Illuminate\Validation\Rule;
 use Laravel\Nova\Fields\BelongsTo;
 use Laravel\Nova\Fields\Field;
 use Laravel\Nova\Fields\ID;
@@ -44,9 +45,9 @@ class QuestionOption extends Resource
             Select::make('Side')->options([
                 QuestionOptionModel::SIDE_LEFT => 'Left (matching)',
                 QuestionOptionModel::SIDE_RIGHT => 'Right (matching)',
-            ])->nullable()->displayUsingLabels(),
+            ])->nullable()->rules('nullable', Rule::in([QuestionOptionModel::SIDE_LEFT, QuestionOptionModel::SIDE_RIGHT]))->displayUsingLabels(),
             Textarea::make('Text', 'body')->rules('required')->alwaysShow(),
-            Text::make('Image path', 'media_path')->nullable()->hideFromIndex(),
+            Text::make('Image path', 'media_path')->nullable()->rules('nullable', 'max:255')->hideFromIndex(),
             Number::make('Sort')->rules('required', 'integer', 'min:0'),
         ];
     }

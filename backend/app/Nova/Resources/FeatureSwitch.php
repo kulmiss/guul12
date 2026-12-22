@@ -4,6 +4,7 @@ namespace App\Nova\Resources;
 
 use App\Models\FeatureSwitch as FeatureSwitchModel;
 use App\Services\FeatureSwitches;
+use Illuminate\Validation\Rule;
 use Laravel\Nova\Fields\Boolean;
 use Laravel\Nova\Fields\Field;
 use Laravel\Nova\Fields\ID;
@@ -37,11 +38,11 @@ class FeatureSwitch extends Resource
 
         return [
             ID::make(),
-            Select::make('Feature', 'key')->options(array_combine($keys, $keys))->rules('required')
+            Select::make('Feature', 'key')->options(array_combine($keys, $keys))->rules('required', Rule::in($keys))
                 ->creationRules('unique:feature_switches,key')
                 ->updateRules('unique:feature_switches,key,{{resourceId}}'),
             Boolean::make('On', 'enabled'),
-            Text::make('Description')->nullable(),
+            Text::make('Description')->nullable()->rules('nullable', 'max:191'),
         ];
     }
 }
