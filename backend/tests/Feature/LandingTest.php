@@ -141,10 +141,22 @@ class LandingTest extends TestCase
     public function test_sitemap_lists_every_page(): void
     {
         $xml = (string) $this->get('/sitemap.xml')->assertOk()->assertHeader('Content-Type', 'application/xml; charset=UTF-8')->getContent();
-        foreach (['/', '/app', '/privacy', '/terms', '/delete-account', '/so', '/so/app', '/am', '/am/app'] as $p) {
+        foreach (['/', '/app', '/privacy', '/terms', '/delete-account'] as $p) {
             $this->assertStringContainsString('<loc>'.url($p).'</loc>', $xml, $p);
         }
         $this->assertStringNotContainsString('premium', $xml, 'redirects are not listed');
+    }
+
+    /** Bug hunt 3: the draft Somali and Amharic pages say "noindex", so the sitemap must not offer them to Google. */
+    public function test_sitemap_leaves_out_the_noindex_draft_pages(): void
+    {
+        $xml = (string) $this->get('/sitemap.xml')->assertOk()->getContent();
+        preg_match_all('#<loc>([^<]+)</loc>#', $xml, $m);
+        $this->assertNotEmpty($m[1]);
+        foreach ($m[1] as $loc) {
+            $path = (string) (parse_url($loc, PHP_URL_PATH) ?? '/');
+            $this->assertStringNotContainsString('noindex', (string) $this->get($path)->assertOk()->getContent(), $path);
+        }
     }
 
     public function test_no_outside_scripts_fonts_or_styles(): void
