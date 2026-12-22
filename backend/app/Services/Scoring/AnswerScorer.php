@@ -132,9 +132,11 @@ class AnswerScorer
         $text = str_replace([' ', "\u{2212}"], ['', '-'], trim($value));
 
         if (preg_match('/^([+-]?\d+)\/(\d+)$/', $text, $m) === 1) {
-            $denominator = (int) $m[2];
+            // Read as decimal numbers, like the app: a whole number would be cut at PHP_INT_MAX.
+            $denominator = (float) $m[2];
+            $number = $denominator === 0.0 ? INF : (float) $m[1] / $denominator;
 
-            return $denominator === 0 ? null : (int) $m[1] / $denominator;
+            return is_finite($number) ? $number : null;
         }
 
         // A single comma with no dot is a decimal comma.
@@ -179,8 +181,8 @@ class AnswerScorer
 
     public static function normaliseText(string $text): string
     {
-        $text = mb_strtolower(trim($text));
-        $text = (string) preg_replace('/\s+/u', ' ', $text);
+        // Every kind of space (also a no-break space) becomes one plain space before trimming, like the app.
+        $text = trim((string) preg_replace('/\s+/u', ' ', mb_strtolower($text)));
 
         return rtrim($text, ' .,;:!?');
     }
