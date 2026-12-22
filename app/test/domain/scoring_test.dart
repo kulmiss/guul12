@@ -122,7 +122,12 @@ void main() {
     'numeric wrong': (QuestionType.numeric, {'value': 2}, '3', false),
     'numeric divide by zero': (QuestionType.numeric, {'value': 2}, '4/0', false),
     // Bug hunt 3: a fraction too big for a whole number threw a FormatException in the app.
-    'numeric huge fraction': (QuestionType.numeric, {'value': 5e19}, '100000000000000000000/2', true),
+    'numeric huge fraction': (
+      QuestionType.numeric,
+      {'value': 5e19},
+      '100000000000000000000/2',
+      true,
+    ),
     'numeric text': (QuestionType.numeric, {'value': 2}, 'two', false),
     'numeric with unit text': (QuestionType.numeric, {'value': 2}, '2 s', false),
     'numeric thousands comma with dot': (QuestionType.numeric, {'value': 1000.5}, '1,000.5', false),
@@ -171,7 +176,14 @@ void main() {
       false,
     ),
     // Bug hunt 3: the server kept a leading no-break space, so it disagreed with the app.
-    'fill leading no-break space': (QuestionType.fillIn, {'accepted': ['photosynthesis']}, '\u00A0Photosynthesis', true),
+    'fill leading no-break space': (
+      QuestionType.fillIn,
+      {
+        'accepted': ['photosynthesis'],
+      },
+      '\u00A0Photosynthesis',
+      true,
+    ),
     'fill empty': (
       QuestionType.fillIn,
       {
