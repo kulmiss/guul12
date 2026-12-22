@@ -1,11 +1,11 @@
 # PROGRESS
 
-📍 Bug hunt + performance boost 2 · report written, PR #26 CI green → next: owner review and merge of PR #26
+📍 Deep bug hunt 3 · 9 bugs fixed, report written, PR #27 (includes PR #26) → next: owner review and merge
 📊 This job: ▓▓▓▓▓▓▓▓▓▓ 100% done · 0% left
 📊 Whole project: ▓▓▓▓▓▓▓▓▓▓ 100% of the build done · launch waits on owner tasks
 
 CI: unchanged while the repo is public (free). Decide again when going private (QUESTIONS #75).
-⚠️ Waiting for: owner merge of PR #26; backups of uploaded files (decide later); Somali Region Grade 8 exam subject list; teacher check of docs/teacher-check-sample.csv (269 rows); phone test (claude/real-phone-test.md); cPanel domain fix (certificate does not match guul12.kulmiss.com yet); repo private before the solved files go into git; exam_date in Nova; Play account, upload key, AdMob IDs, Google sign-in IDs, Nova licence on the server
+⚠️ Waiting for: owner merge of PR #27 (it contains PR #26); a Nova test run on the owner's PC (`php artisan test --testsuite=Nova`) for the Nova fix; decisions: revoking an older Premium grant leaves a gap, AI explanation asked by many at once is paid more than once, backups of uploaded files (decide later); Somali Region Grade 8 exam subject list; teacher check of docs/teacher-check-sample.csv (269 rows); phone test (claude/real-phone-test.md); cPanel domain fix (certificate does not match guul12.kulmiss.com yet); repo private before the solved files go into git; exam_date in Nova; Play account, upload key, AdMob IDs, Google sign-in IDs, Nova licence on the server
 
 | Phase | Weight | Status |
 |---|---|---|
