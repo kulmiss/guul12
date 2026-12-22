@@ -153,8 +153,10 @@ class _ExamsScreenState extends ConsumerState<ExamsScreen> {
       clientUuid: const Uuid().v4(),
       startedAt: ref.read(clockProvider)(),
     );
+    // The app's container outlives this screen: `ref` may not be used once the student has left it.
+    final container = ProviderScope.containerOf(context, listen: false);
     await repo.saveExamProgress(session);
-    ref.invalidate(examInProgressProvider);
+    container.invalidate(examInProgressProvider);
     if (mounted) await context.push('/exam');
   }
 

@@ -52,19 +52,21 @@ class Mock extends Model
     }
 
     /**
-     * Mocks students can open: in the content files (is_active) and not unpublished by staff.
+     * Mocks students can open: in the content files (is_active), not unpublished by staff, and their
+     * subject is on.
      *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
     public function scopeOpenToStudents(Builder $query): Builder
     {
-        return $query->where('is_active', true)->whereNull('unpublished_at');
+        return $query->where($query->qualifyColumn('is_active'), true)->whereNull($query->qualifyColumn('unpublished_at'))
+            ->whereHas('subject', fn (Builder $s) => $s->where('is_active', true));
     }
 
     public function isOpenToStudents(): bool
     {
-        return $this->is_active && $this->unpublished_at === null;
+        return $this->is_active && $this->unpublished_at === null && $this->subject->is_active;
     }
 
     /**

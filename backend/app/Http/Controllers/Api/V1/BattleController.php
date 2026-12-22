@@ -37,7 +37,9 @@ class BattleController extends Controller
             ->limit(30)
             ->get();
 
-        return response()->json(['battles' => $list->map(fn (Battle $b): array => $this->battles->present($b, $me))->values()->all()]);
+        $results = $this->battles->results($list);
+
+        return response()->json(['battles' => $list->map(fn (Battle $b): array => $this->battles->present($b, $me, $results))->values()->all()]);
     }
 
     /** POST /v1/battles — type "random" (quick battle) or "friend" (with a code). */

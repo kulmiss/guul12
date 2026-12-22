@@ -16,6 +16,7 @@ use App\Services\Leaderboard;
 use App\Services\PremiumService;
 use App\Services\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -118,6 +119,21 @@ class ExamApiTest extends TestCase
 
         $this->makePremium($this->student);
         $this->assertFalse($this->getJson('/api/v1/mocks')->json('mocks.1.locked'));
+    }
+
+    /** Speed (bug hunt 2): the list needs only each question's id and version, not its texts. */
+    public function test_the_mock_list_loads_no_question_text_and_keeps_the_download_hash(): void
+    {
+        $mock = $this->makeMock(1, Access::Free, $this->questions);
+
+        DB::enableQueryLog();
+        $hash = $this->getJson('/api/v1/mocks')->assertOk()->json('mocks.0.content_hash');
+        $questionQueries = array_filter(DB::getQueryLog(), fn (array $q): bool => str_contains($q['query'], 'mock_questions'));
+        DB::disableQueryLog();
+
+        $this->assertCount(1, $questionQueries);
+        $this->assertDoesNotMatchRegularExpression('/[`"]questions[`"]\.\*/', array_values($questionQueries)[0]['query']);
+        $this->assertSame($hash, $this->getJson("/api/v1/mocks/{$mock->id}")->assertOk()->json('mock.content_hash'));
     }
 
     public function test_a_mock_downloads_in_order_and_premium_mocks_are_refused_to_free_students(): void

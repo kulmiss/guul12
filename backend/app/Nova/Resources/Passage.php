@@ -43,7 +43,7 @@ class Passage extends Resource
             ID::make(),
             Text::make('Title')->rules('required', 'max:191'),
             Textarea::make('Body')->rules('required')->alwaysShow(),
-            Text::make('Source')->nullable(),
+            Text::make('Source')->nullable()->rules('nullable', 'max:191'),
             Number::make('Questions', 'questions_count')->resolveUsing(fn (mixed $count): int => (int) $count)->onlyOnIndex()->sortable(),
             HasMany::make('Questions', 'questions', Question::class),
         ];

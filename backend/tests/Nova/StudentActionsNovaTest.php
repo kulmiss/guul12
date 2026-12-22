@@ -85,6 +85,21 @@ class StudentActionsNovaTest extends TestCase
             AuditLog::query()->where('action', 'like', 'premium.%')->orderBy('id')->pluck('action')->all());
     }
 
+    /** Bug hunt 3: Nova does not check a Select value against its options; an unknown plan crashed (500). */
+    public function test_give_premium_takes_only_the_offered_plans(): void
+    {
+        $student = User::factory()->create();
+
+        foreach (['bogus', 'referral', 'extra', ''] as $plan) {
+            $this->runAction($this->helper, 'give-premium', $student->id, ['plan' => $plan, 'payment_ref' => 'TX-1'])
+                ->assertUnprocessable()->assertJsonValidationErrors('plan');
+        }
+        $this->assertFalse(app(PremiumService::class)->isPremium($student));
+
+        $this->runAction($this->helper, 'give-premium', $student->id, ['plan' => 'term', 'payment_ref' => 'TX-1'])->assertOk();
+        $this->assertTrue(app(PremiumService::class)->isPremium($student));
+    }
+
     public function test_premium_actions_are_for_payment_staff_only(): void
     {
         $student = User::factory()->create();

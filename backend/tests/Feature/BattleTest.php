@@ -10,6 +10,7 @@ use App\Services\BattleService;
 use App\Services\FeatureSwitches;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -109,6 +110,43 @@ class BattleTest extends TestCase
         // A second try does not change the result.
         $this->play($id, $ids, 10, 1000);
         $this->getJson("/api/v1/battles/{$id}")->assertJsonPath('battle.status', 'lost');
+    }
+
+    /** Bug hunt 3: the list read each battle's two results one by one (about 3.5 queries per battle, up to 30). */
+    public function test_the_battle_list_does_not_need_more_queries_for_more_battles(): void
+    {
+        $ayan = $this->student('Ayan');
+        $abdi = $this->student('Abdi');
+        $ids = array_values(array_map('intval', Question::query()->orderBy('id')->limit(10)->pluck('id')->all()));
+        $make = function (int $n) use ($ayan, $abdi, $ids): void {
+            for ($i = 0; $i < $n; $i++) {
+                $battle = Battle::query()->create([
+                    'code' => Str::upper(Str::random(6)), 'key' => 'g12-natural', 'subject_id' => null, 'is_random' => false,
+                    'question_ids' => $ids, 'creator_id' => $ayan->id, 'opponent_id' => $abdi->id, 'expires_at' => now()->addDay(),
+                ]);
+                $this->as($ayan)->play($battle->id, $ids, 6);
+                if ($i % 2 === 0) {
+                    $this->as($abdi)->play($battle->id, $ids, 4);
+                }
+            }
+        };
+        $count = function () use ($ayan): array {
+            $this->as($ayan);
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $statuses = array_column($this->getJson('/api/v1/battles')->assertOk()->json('battles'), 'status');
+            DB::disableQueryLog();
+
+            return [count(DB::getQueryLog()), $statuses];
+        };
+
+        $make(2);
+        [$few, $statuses] = $count();
+        $this->assertSame(['their_turn', 'won'], $statuses);
+        $make(6);
+        [$many, $statuses] = $count();
+        $this->assertSame(['their_turn', 'won', 'their_turn', 'won', 'their_turn', 'won', 'their_turn', 'won'], $statuses);
+        $this->assertSame($few, $many);
     }
 
     public function test_join_errors(): void

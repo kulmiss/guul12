@@ -78,9 +78,11 @@ class AnswerScorer {
 
     final fraction = RegExp(r'^([+-]?\d+)/(\d+)$').firstMatch(text);
     if (fraction != null) {
-      final denominator = int.parse(fraction.group(2)!);
+      // Read as decimal numbers: int.parse throws on digits too long for a whole number.
+      final denominator = double.parse(fraction.group(2)!);
       if (denominator == 0) return null;
-      return int.parse(fraction.group(1)!) / denominator;
+      final number = double.parse(fraction.group(1)!) / denominator;
+      return number.isFinite ? number : null;
     }
 
     if (','.allMatches(text).length == 1 && !text.contains('.')) {

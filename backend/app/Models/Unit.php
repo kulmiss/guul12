@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\RecordsContentChanges;
 use Database\Factories\UnitFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -48,6 +49,23 @@ class Unit extends Model
     public function subject(): BelongsTo
     {
         return $this->belongsTo(Subject::class);
+    }
+
+    /**
+     * Units students can see: the unit and its subject are both on.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeOpenToStudents(Builder $query): Builder
+    {
+        return $query->where($query->qualifyColumn('is_active'), true)
+            ->whereHas('subject', fn (Builder $s) => $s->where('is_active', true));
+    }
+
+    public function isOpenToStudents(): bool
+    {
+        return $this->is_active && $this->subject->is_active;
     }
 
     /**

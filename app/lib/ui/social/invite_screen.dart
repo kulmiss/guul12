@@ -84,10 +84,12 @@ class _InviteBodyState extends ConsumerState<_InviteBody> {
       _error = null;
     });
     final messenger = ScaffoldMessenger.of(context);
+    // The app's container outlives this screen: `ref` may not be used once the student has left it.
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       await ref.read(repositoryProvider).enterReferralCode(code);
       messenger.showSnackBar(SnackBar(content: Text(l.inviteEntered)));
-      ref.invalidate(referralProvider);
+      container.invalidate(referralProvider);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = _errorText(l, e));
     } finally {

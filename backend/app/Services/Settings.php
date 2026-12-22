@@ -12,6 +12,9 @@ class Settings
 {
     private const CACHE_KEY = 'app_settings.all';
 
+    /** @var array<string, mixed>|null the stored values, remembered for this request */
+    private ?array $stored = null;
+
     /**
      * Every known setting and its default. Unknown keys are refused, so a typo cannot hide a setting.
      *
@@ -135,7 +138,6 @@ class Settings
         }
 
         AppSetting::query()->updateOrCreate(['key' => $key], ['value' => $value]);
-        Cache::forget(self::CACHE_KEY);
     }
 
     /**
@@ -155,6 +157,7 @@ class Settings
     public function flush(): void
     {
         Cache::forget(self::CACHE_KEY);
+        $this->stored = null;
     }
 
     /**
@@ -162,11 +165,15 @@ class Settings
      */
     private function stored(): array
     {
-        /** @var array<string, mixed> $values */
-        $values = Cache::remember(self::CACHE_KEY, 300, function (): array {
-            return AppSetting::query()->pluck('value', 'key')->all();
-        });
+        // Read once per request or queue job (this class is "scoped"), not once per setting.
+        if ($this->stored === null) {
+            /** @var array<string, mixed> $values */
+            $values = Cache::remember(self::CACHE_KEY, 300, function (): array {
+                return AppSetting::query()->pluck('value', 'key')->all();
+            });
+            $this->stored = $values;
+        }
 
-        return $values;
+        return $this->stored;
     }
 }

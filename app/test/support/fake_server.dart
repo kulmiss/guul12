@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -366,9 +367,13 @@ class FakeServer {
     ],
   };
 
+  /// Holds back the answer to "METHOD path" (path without /api/v1/) until the completer completes.
+  final holds = <String, Completer<void>>{};
+
   http.Client client() => MockClient((request) async {
     calls.add('${request.method} ${request.url.path}');
     if (!online) throw const SocketException('offline');
+    await holds['${request.method} ${request.url.path.replaceFirst('/api/v1/', '')}']?.future;
 
     // Branding logos are plain files on the server (no API, no token).
     if (request.url.path.startsWith('/storage/branding/')) {

@@ -12,6 +12,9 @@ class FeatureSwitches
 {
     private const CACHE_KEY = 'feature_switches.all';
 
+    /** @var array<string, bool>|null the stored switches, remembered for this request */
+    private ?array $stored = null;
+
     /**
      * @return array<string, bool>
      */
@@ -52,12 +55,17 @@ class FeatureSwitches
      */
     public function all(): array
     {
-        /** @var array<string, bool> $stored */
-        $stored = Cache::remember(self::CACHE_KEY, 300, function (): array {
-            return FeatureSwitch::query()->pluck('enabled', 'key')
-                ->map(fn ($v): bool => (bool) $v)
-                ->all();
-        });
+        // Read once per request or queue job (this class is "scoped"), not once per switch.
+        if ($this->stored === null) {
+            /** @var array<string, bool> $values */
+            $values = Cache::remember(self::CACHE_KEY, 300, function (): array {
+                return FeatureSwitch::query()->pluck('enabled', 'key')
+                    ->map(fn ($v): bool => (bool) $v)
+                    ->all();
+            });
+            $this->stored = $values;
+        }
+        $stored = $this->stored;
 
         $out = [];
 
@@ -75,11 +83,11 @@ class FeatureSwitches
         }
 
         FeatureSwitch::query()->updateOrCreate(['key' => $key], ['enabled' => $enabled]);
-        Cache::forget(self::CACHE_KEY);
     }
 
     public function flush(): void
     {
         Cache::forget(self::CACHE_KEY);
+        $this->stored = null;
     }
 }

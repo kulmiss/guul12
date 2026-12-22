@@ -9,6 +9,7 @@ use App\Nova\Actions\SetVideoAccess;
 use App\Nova\Filters\FilterSets;
 use App\Nova\Lenses;
 use Illuminate\Contracts\Database\Eloquent\Builder;
+use Illuminate\Validation\Rule;
 use Laravel\Nova\Actions\Action;
 use Laravel\Nova\Fields\Badge;
 use Laravel\Nova\Fields\BelongsTo;
@@ -82,7 +83,7 @@ class Chapter extends Resource
             Select::make('Video access', 'video_access')->options([
                 Access::Free->value => 'Free',
                 Access::Premium->value => 'Premium',
-            ])->rules('required')->displayUsingLabels()
+            ])->rules('required', Rule::in([Access::Free->value, Access::Premium->value]))->displayUsingLabels()
                 ->resolveUsing(fn ($value) => $value instanceof Access ? $value->value : $value)->hideFromIndex(),
             Number::make('Sort')->rules('required', 'integer', 'min:0')->hideFromIndex()->help('Order inside the unit (smaller first).'),
             Badge::make('Video', fn (ChapterModel $c): string => $c->video_youtube_id === null ? 'none' : $c->video_access->value)

@@ -29,6 +29,9 @@ Logos uploaded in Nova → Settings → Branding are stored in `storage/app/publ
 
 - Files: `backend/storage/app/backups/guul12-<UTC time>.sql.gz` (MySQL) — readable only by the server user.
 - They contain student data: **never** put them in git, email or chat. Copy them off the server over SFTP to an encrypted drive (a weekly copy is a good habit).
+- The backup holds the **database only**. Files uploaded in Nova are not in it: copy these folders off the server too (same weekly copy):
+  - `backend/storage/app/textbook-pdfs/` (solved review exercise PDFs)
+  - `backend/storage/app/public/branding/` (logos)
 - Manual backup: `php artisan guul:backup`.
 - Restore (to an empty database):
   ```bash
@@ -99,6 +102,28 @@ SESSION_SECURE_COOKIE=true
 # Only behind a proxy or Cloudflare (comma-separated addresses, or *):
 TRUSTED_PROXIES=
 ```
+
+## Deploying an update (and going back)
+
+On the server, in `backend/`:
+
+```bash
+php artisan guul:backup                          # 1. backup first
+git pull                                         # 2. new code
+composer install --no-dev --optimize-autoloader  # 3. packages (no test tools on the server)
+php artisan migrate --force                      # 4. database changes, if any
+php artisan optimize                             # 5. cache config, routes, views and events (faster)
+php artisan queue:restart                        # 6. background workers load the new code
+```
+
+Speed on the server:
+
+- **OPcache on**: cPanel → **Select PHP Version** → Extensions → tick `opcache`. PHP then keeps the
+  compiled code in memory instead of reading every file on every request.
+- After any `.env` change run `php artisan optimize` again (the cached config does not see `.env`).
+
+Going back: `git checkout <previous commit>`, then steps 3, 5 and 6. Only if the update had a
+migration: `php artisan migrate:rollback --force` **before** the checkout.
 
 ## Staff sign-in
 

@@ -42,7 +42,16 @@ final class Branding
 
     public const LOGO_MAX_KB = 2048;
 
-    private const CACHE_KEY = 'branding.current';
+    /** A small file can claim a huge picture; decoding 4,000 × 4,000 px needs about 64 MB. */
+    public const LOGO_MAX_PIXELS = 4000 * 4000;
+
+    // A new name because the stored value now also holds the version (the old one may still be cached).
+    private const CACHE_KEY = 'branding.current.v2';
+
+    private const OLD_CACHE_KEY = 'branding.current';
+
+    /** @var array{data: array<string, mixed>, version: int}|null read once per request or queue job (this class is "scoped") */
+    private ?array $cached = null;
 
     /** @return array<string, array{name: string, colors: array{light: array<string, string>, dark: array<string, string>}}> */
     public static function palettes(): array
@@ -85,14 +94,40 @@ final class Branding
     /** @return array<string, mixed> */
     public function current(): array
     {
-        /** @var array<string, mixed> */
-        return Cache::rememberForever(self::CACHE_KEY, function (): array {
+        return $this->cached()['data'];
+    }
+
+    /**
+     * The id of the newest saved version (0 = never saved), from the same cache entry.
+     *
+     * @phpstan-impure it reads the cache, which a save changes
+     */
+    public function currentVersionId(): int
+    {
+        return $this->cached()['version'];
+    }
+
+    /**
+     * The branding and its version in one cache entry, so a request reads them with one cache read.
+     *
+     * @return array{data: array<string, mixed>, version: int}
+     */
+    private function cached(): array
+    {
+        if ($this->cached !== null) {
+            return $this->cached;
+        }
+
+        /** @var array{data: array<string, mixed>, version: int} $cached */
+        $cached = Cache::rememberForever(self::CACHE_KEY, function (): array {
             $version = $this->currentVersion();
             $data = $version === null ? self::sunrise() : self::normalise($version->data);
 
             // Saved data was checked; if it was changed by hand in the database, fall back to Sunrise.
-            return $this->problems($data) === [] ? $data : self::sunrise();
+            return ['data' => $this->problems($data) === [] ? $data : self::sunrise(), 'version' => $version->id ?? 0];
         });
+
+        return $this->cached = $cached;
     }
 
     public function currentVersion(): ?BrandingVersion
@@ -102,7 +137,9 @@ final class Branding
 
     public function forgetCache(): void
     {
+        Cache::forget(self::OLD_CACHE_KEY);
         Cache::forget(self::CACHE_KEY);
+        $this->cached = null;
     }
 
     /**
@@ -200,7 +237,9 @@ final class Branding
             $version = BrandingVersion::query()->create(['data' => $data, 'note' => $note, 'created_by' => $actor->id]);
             BrandingVersion::query()->whereNotIn('id', BrandingVersion::query()->latest('id')->limit(self::HISTORY)->pluck('id'))->delete();
             AuditLog::change($actor, $action, $version, self::flat($before), self::flat($data), $note !== null ? ['note' => $note] : []);
-            $this->forgetCache();
+            // Only once the new version is saved for good: cleared earlier, a request in between could
+            // cache the old branding again, and this cache never expires on its own.
+            DB::afterCommit(fn () => $this->forgetCache());
 
             return $version;
         });
@@ -236,6 +275,9 @@ final class Branding
         if ($info === false || ! in_array($info[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG, IMAGETYPE_WEBP], true)) {
             throw new BrandingInvalid(['The logo must be a PNG, JPG or WebP picture.']);
         }
+        if ($info[0] * $info[1] > self::LOGO_MAX_PIXELS) {
+            throw new BrandingInvalid(['The logo picture is too large (at most 4,000 × 4,000 pixels).']);
+        }
         $source = @imagecreatefromstring($bytes);
         if ($source === false) {
             throw new BrandingInvalid(['The logo picture could not be read.']);
@@ -266,7 +308,7 @@ final class Branding
         $dark = self::strings($b['dark'], dark: true);
 
         return [
-            'version' => $this->currentVersion()->id ?? 0,
+            'version' => $this->currentVersionId(),
             'palette' => $b['palette'],
             'light' => $light,
             'dark' => $dark,

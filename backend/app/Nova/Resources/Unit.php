@@ -4,6 +4,7 @@ namespace App\Nova\Resources;
 
 use App\Models\Unit as UnitModel;
 use Illuminate\Contracts\Database\Eloquent\Builder;
+use Illuminate\Validation\Rule;
 use Laravel\Nova\Fields\BelongsTo;
 use Laravel\Nova\Fields\Boolean;
 use Laravel\Nova\Fields\Field;
@@ -47,11 +48,11 @@ class Unit extends Resource
         return [
             ID::make()->sortable(),
             BelongsTo::make('Subject', 'subject', Subject::class)->sortable(),
-            Select::make('Grade')->options(array_combine(UnitModel::GRADES, array_map('strval', UnitModel::GRADES)))->rules('required')->sortable(),
+            Select::make('Grade')->options(array_combine(UnitModel::GRADES, array_map('strval', UnitModel::GRADES)))->rules('required', Rule::in(UnitModel::GRADES))->sortable(),
             Select::make('Stream')->options([
                 'natural' => 'Natural',
                 'social' => 'Social',
-            ])->nullable()->displayUsingLabels()->help('Only for subjects that split by stream (Maths 11–12). Empty = both.'),
+            ])->nullable()->rules('nullable', Rule::in(['natural', 'social']))->displayUsingLabels()->help('Only for subjects that split by stream (Maths 11–12). Empty = both.'),
             Number::make('Number')->rules('required', 'integer', 'min:1')->sortable(),
             Text::make('Title')->rules('required', 'max:191'),
             Number::make('Sort')->rules('required', 'integer', 'min:0')->hideFromIndex(),

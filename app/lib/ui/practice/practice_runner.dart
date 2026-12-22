@@ -176,10 +176,12 @@ class _PracticeRunnerState extends ConsumerState<PracticeRunner> {
                             icon: const Icon(Icons.bookmark_border),
                             selectedIcon: const Icon(Icons.bookmark),
                             onPressed: () async {
+                              // The app's container outlives this screen (`ref` may not, once left).
+                              final container = ProviderScope.containerOf(context, listen: false);
                               await ref
                                   .read(repositoryProvider)
                                   .toggleBookmark(q.id, on: !bookmarked);
-                              ref.invalidate(bookmarksProvider);
+                              container.invalidate(bookmarksProvider);
                             },
                           ),
                       ],

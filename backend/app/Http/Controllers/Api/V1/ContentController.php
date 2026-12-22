@@ -41,7 +41,7 @@ class ContentController extends Controller
 
     public function chapter(Chapter $chapter): JsonResponse
     {
-        abort_unless($chapter->is_active, 404);
+        abort_unless($chapter->isOpenToStudents(), 404);
 
         return response()->json([
             'cursor' => ContentChange::latestCursor(),
@@ -55,7 +55,7 @@ class ContentController extends Controller
     public function review(Unit $unit): JsonResponse
     {
         $review = TextbookReview::query()->where('unit_id', $unit->id)->first();
-        abort_if(! $unit->is_active || $review === null, 404);
+        abort_if(! $unit->isOpenToStudents() || $review === null, 404);
 
         return response()->json($this->payload->textbookReview($review));
     }
@@ -68,7 +68,7 @@ class ContentController extends Controller
         $review = TextbookReview::query()->where('unit_id', $unit->id)->first();
         $path = $review?->pdf_path;
         $disk = Storage::disk(TextbookReview::PDF_DISK);
-        abort_if(! $unit->is_active || $path === null || $path === '' || ! $disk->exists($path), 404);
+        abort_if(! $unit->isOpenToStudents() || $path === null || $path === '' || ! $disk->exists($path), 404);
 
         // Not public: shared caches must never keep it (it needs a sign-in).
         return (new BinaryFileResponse($disk->path($path), 200, [
@@ -120,9 +120,8 @@ class ContentController extends Controller
         ]);
 
         $chapters = Chapter::query()
-            ->where('is_active', true)
-            ->whereHas('unit', fn ($q) => $q->where('is_active', true)
-                ->where('subject_id', $data['subject_id'])
+            ->openToStudents()
+            ->whereHas('unit', fn ($q) => $q->where('subject_id', $data['subject_id'])
                 ->where('grade', $data['grade']))
             ->orderBy('sort')->orderBy('number')
             ->get();
