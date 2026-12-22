@@ -108,6 +108,26 @@ class AttemptTest extends TestCase
         $this->assertNotNull($rows->first()?->created_at);
     }
 
+    /**
+     * Bug hunt 3: an answer's response had no size limit, so one upload could store megabytes per
+     * answer. The app sends at most 120 typed characters or a short list of keys.
+     */
+    public function test_a_huge_response_is_refused_and_a_long_real_one_is_kept(): void
+    {
+        $question = Question::factory()->withOptions()->create();
+        $answer = fn (mixed $response): array => [['question_id' => $question->id, 'version' => 1, 'response' => $response, 'time_ms' => 5000]];
+
+        $this->postJson('/api/v1/attempts', $this->payload($answer(str_repeat('x', 100_000))))
+            ->assertStatus(422)->assertJsonValidationErrors('answers.0.response');
+        $this->postJson('/api/v1/attempts', $this->payload($answer(array_fill(0, 5000, 'A'))))
+            ->assertStatus(422)->assertJsonValidationErrors('answers.0.response');
+        $this->assertSame(0, AttemptAnswer::query()->count());
+
+        // The longest the app can send: 120 typed characters of Amharic (3 bytes each).
+        $this->postJson('/api/v1/attempts', $this->payload($answer(str_repeat('ሀ', 120))))->assertCreated();
+        $this->assertSame(str_repeat('ሀ', 120), AttemptAnswer::query()->sole()->response);
+    }
+
     public function test_times_with_an_offset_are_stored_in_utc(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-11-25 10:00:00', 'UTC'));

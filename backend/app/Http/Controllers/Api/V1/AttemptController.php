@@ -20,6 +20,9 @@ use Illuminate\Validation\Rule;
 
 class AttemptController extends Controller
 {
+    /** Longest answer accepted, as JSON text. */
+    public const MAX_RESPONSE_CHARS = 2000;
+
     public const MAX_ANSWERS = 200;
 
     public function __construct(
@@ -53,7 +56,12 @@ class AttemptController extends Controller
             'answers' => ['required', 'array', 'min:1', 'max:'.self::MAX_ANSWERS],
             'answers.*.question_id' => ['required', 'integer'],
             'answers.*.version' => ['required', 'integer', 'min:1', 'max:1000000'],
-            'answers.*.response' => ['present'],
+            // The app sends at most 120 typed characters or a short list of keys: refuse anything far bigger.
+            'answers.*.response' => ['present', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (mb_strlen((string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR)) > self::MAX_RESPONSE_CHARS) {
+                    $fail('The answer is too long.');
+                }
+            }],
             'answers.*.time_ms' => ['required', 'integer', 'min:0'],
         ]);
 
