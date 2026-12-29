@@ -11,12 +11,15 @@ use App\Models\User;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\AnthropicProvider;
 use App\Services\Ai\ExplanationProvider;
+use App\Services\ExplainService;
 use App\Services\FeatureSwitches;
 use App\Services\PremiumService;
 use App\Services\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\HttpFoundation\Response;
@@ -105,6 +108,33 @@ class ExplainTest extends TestCase
         $other = Question::factory()->withOptions()->create();
         $this->explain($other)->assertStatus(503)->assertJsonPath('code', 'ai_budget');
         $this->assertCount(1, $this->ai->prompts);
+    }
+
+    /**
+     * Each new explanation is a paid AI call that takes seconds. Requests sent at the same moment
+     * must not all pass the daily limit, so one student's requests run one at a time: while one
+     * is running, the next waits, and gives up with "not available now" if it waits too long.
+     */
+    public function test_one_explain_more_at_a_time_per_student(): void
+    {
+        Sleep::fake(syncWithCarbon: true);
+        $student = $this->premium();
+        $running = Cache::lock(ExplainService::LOCK_PREFIX.$student->id, 60);
+        $this->assertTrue($running->get(), 'another request of this student is running');
+
+        $this->explain()->assertStatus(503)->assertJsonPath('code', 'ai_unavailable');
+        $this->assertCount(0, $this->ai->prompts, 'no AI call while the other one runs');
+        $this->assertDatabaseCount('ai_requests', 0);
+
+        // Another student is not held up.
+        $this->premium();
+        $this->explain()->assertOk();
+
+        // Once the first one is done, the next one runs (and the lock is given back afterwards).
+        $running->release();
+        Sanctum::actingAs($student);
+        $this->explain()->assertOk();
+        $this->explain()->assertOk();
     }
 
     public function test_no_key_switch_off_failures_and_hidden_questions(): void
