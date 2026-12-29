@@ -101,7 +101,17 @@ class Repository {
     await _register(platform, appVersion);
   }
 
-  Future<void> _register(String platform, String? appVersion) async {
+  /// The sign-up that is running now. Requests that are signed out together (the home screen
+  /// asks for several things at once) all wait for this one instead of each making a new session.
+  Future<void>? _registering;
+
+  Future<void> _register(String platform, String? appVersion, {bool clearToken = false}) =>
+      _registering ??= () async {
+        if (clearToken) await tokens.clearToken();
+        await _registerNow(platform, appVersion);
+      }().whenComplete(() => _registering = null);
+
+  Future<void> _registerNow(String platform, String? appVersion) async {
     final key = await deviceKey.read();
     final json = await api.post('auth/device', {
       'install_id': await tokens.installId(),
@@ -132,12 +142,15 @@ class Repository {
 
   /// Runs [call]; if the token was rejected (e.g. account merged elsewhere), registers again once and retries.
   Future<T> _authed<T>(Future<T> Function() call) async {
+    final sentWith = await tokens.readToken();
     try {
       return await call();
     } on ApiException catch (e) {
       if (!e.isUnauthorized) rethrow;
-      await tokens.clearToken();
-      await _register('android', null);
+      // A new session only if no other request is making one or already made one meanwhile.
+      if (_registering != null || await tokens.readToken() == sentWith) {
+        await _register('android', null, clearToken: true);
+      }
       return call();
     }
   }

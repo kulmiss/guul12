@@ -234,6 +234,41 @@ void main() {
     expect(tokens.token, 't2');
   });
 
+  test('requests that are all signed out at once share one new session', () async {
+    final (repo, server, tokens) = await makeRepository();
+    await repo.syncAll();
+    tokens.token = 'expired';
+
+    // Home screen opening: several requests at the same moment, all rejected.
+    await Future.wait([
+      repo.refreshConfig(),
+      repo.refreshProfile(),
+      repo.refreshCatalog(),
+      repo.refreshMocks(),
+    ]);
+
+    expect(server.registrations, 2, reason: 'one new session, not one per request');
+    expect(tokens.token, 't2');
+    expect(server.calls.where((c) => c == 'POST /api/v1/auth/device'), hasLength(2));
+  });
+
+  test('a failed shared sign-in can be tried again', () async {
+    final (repo, server, tokens) = await makeRepository();
+    await repo.syncAll();
+    tokens.token = 'expired';
+    server.rawReplies['POST auth/device'] = 'not json';
+
+    await expectLater(
+      Future.wait([repo.refreshConfig(), repo.refreshProfile()]),
+      throwsA(anything),
+    );
+
+    server.rawReplies.remove('POST auth/device');
+    await repo.refreshConfig();
+    expect(tokens.token, startsWith('t'));
+    expect(server.registrations, 2);
+  });
+
   test('bookmarks work offline and sync later', () async {
     final (repo, server, _) = await makeRepository();
     await repo.syncAll();
