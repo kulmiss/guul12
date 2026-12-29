@@ -29,8 +29,12 @@ class ExplainService
     /** Longer than the AI call may take (30 s), so the lock never ends while it runs. */
     private const LOCK_SECONDS = 60;
 
-    /** How long the next request waits for the running one before "not available now". */
-    private const WAIT_SECONDS = 35;
+    /**
+     * How long the next request waits for the running one before "not available now". Shorter
+     * than the app's 20-second timeout, so the student gets that answer instead of a time-out
+     * (and no AI call is made for a request the app already gave up on).
+     */
+    private const WAIT_SECONDS = 15;
 
     private const SYSTEM = 'You are a patient tutor for Ethiopian Grade 12 students preparing for the national exam. '
         .'Explain why the correct answer is right, step by step, in simple English with short sentences. '
