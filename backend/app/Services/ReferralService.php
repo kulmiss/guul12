@@ -153,6 +153,29 @@ class ReferralService
     }
 
     /**
+     * Gives the inviter the rewards that waited because of the monthly limit, once a new month
+     * has started (the app tells them a reward "is waiting for next month"). Called when the
+     * inviter opens the invite screen or uploads answers, so it never depends on a new friend.
+     */
+    public function releaseWaiting(User $inviter): void
+    {
+        if ($inviter->isStaff() || $this->settings->int('referral_premium_days') <= 0) {
+            return;
+        }
+        $group = max(1, $this->settings->int('referral_friends_per_reward'));
+        $unrewarded = Referral::query()
+            ->where('inviter_id', $inviter->id)
+            ->where('status', Referral::VALID)
+            ->whereNull('premium_grant_id')
+            ->count();
+        // Two cheap counts first: most students have nothing waiting.
+        if ($unrewarded < $group || $this->rewardsThisMonth($inviter) >= $this->settings->int('referral_max_per_month')) {
+            return;
+        }
+        DB::transaction(fn () => $this->reward($inviter));
+    }
+
+    /**
      * Gives the inviter Premium for every full group of counted friends that has no reward yet,
      * within the monthly limit. Friends over the limit wait for the next month.
      */
@@ -196,6 +219,7 @@ class ReferralService
      */
     public function summary(User $user): array
     {
+        $this->releaseWaiting($user);
         $mine = Referral::query()->where('inviter_id', $user->id);
         $group = max(1, $this->settings->int('referral_friends_per_reward'));
         $unrewarded = (clone $mine)->where('status', Referral::VALID)->whereNull('premium_grant_id')->count();

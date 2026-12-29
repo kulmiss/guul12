@@ -230,6 +230,52 @@ class ReferralTest extends TestCase
         $this->assertSame(4, PremiumGrant::query()->count(), 'the waiting friends are rewarded when it is on again');
     }
 
+    public function test_a_waiting_reward_arrives_next_month_when_the_inviter_opens_the_invite_screen(): void
+    {
+        $inviter = User::factory()->create();
+        $this->inviteMany($inviter, 9);
+        $this->assertSame(2, PremiumGrant::query()->count());
+        $this->assertSame(1, $this->codeOfSummary($inviter)['waiting_rewards']);
+
+        // Still the same month: it keeps waiting.
+        Carbon::setTestNow(Carbon::parse('2026-11-30 20:00', 'UTC')); // 30 November 23:00 in Addis Ababa
+        $this->assertSame(1, $this->codeOfSummary($inviter)['waiting_rewards']);
+        $this->assertSame(2, PremiumGrant::query()->count());
+
+        // Next month, with no new friend: the app said it waits for next month, so it comes now.
+        Carbon::setTestNow(Carbon::parse('2026-11-30 21:30', 'UTC')); // 1 December 00:30 in Addis Ababa
+        $summary = $this->codeOfSummary($inviter);
+        $this->assertSame(0, $summary['waiting_rewards']);
+        $this->assertSame(21, $summary['rewarded_days']);
+        $this->assertSame(3, PremiumGrant::query()->count());
+        $this->assertSame(0, Referral::query()->where('status', Referral::VALID)->whereNull('premium_grant_id')->count());
+
+        // Opening the screen again gives nothing more.
+        $this->codeOfSummary($inviter);
+        $this->assertSame(3, PremiumGrant::query()->count());
+    }
+
+    public function test_a_waiting_reward_arrives_next_month_when_the_inviter_studies(): void
+    {
+        $inviter = User::factory()->create();
+        $this->inviteMany($inviter, 9);
+        $this->assertSame(2, PremiumGrant::query()->count());
+
+        Carbon::setTestNow(Carbon::parse('2026-12-02 08:00', 'UTC'));
+        $this->answer($inviter, 5);
+        $this->assertSame(3, PremiumGrant::query()->count());
+
+        $this->inviteMany($inviter, 3);
+        $this->assertSame(4, PremiumGrant::query()->count());
+        $this->inviteMany($inviter, 3);
+        $this->assertSame(4, PremiumGrant::query()->count(), 'the monthly limit still holds');
+        // Invites switched off in Nova: nothing is given.
+        app(FeatureSwitches::class)->set('referral', false);
+        Carbon::setTestNow(Carbon::parse('2027-01-02 08:00', 'UTC'));
+        $this->answer($inviter, 5);
+        $this->assertSame(4, PremiumGrant::query()->count());
+    }
+
     public function test_a_friend_who_does_not_study_in_time_expires(): void
     {
         $inviter = User::factory()->create();

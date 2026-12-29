@@ -88,6 +88,8 @@ class AttemptController extends Controller
         if ($result['created'] && $this->switches->enabled('referral')) {
             // A friend who was invited counts once they really studied.
             $this->referrals->check($user);
+            // As an inviter: rewards that waited for a new month.
+            $this->referrals->releaseWaiting($user);
         }
 
         return response()->json(['attempt' => $this->present($result['attempt'], $results)], $result['created'] ? 201 : 200);
