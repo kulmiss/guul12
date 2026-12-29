@@ -63,7 +63,9 @@ class AppServiceProvider extends ServiceProvider
 
         self::trustConfiguredProxies();
 
-        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)->by($request->user()?->id ?: $request->ip()));
+        // Per signed-in student (many phones in Ethiopia share one internet address); per address
+        // without a token. user('sanctum') also sees the token on routes open to everyone (config).
+        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)->by($request->user('sanctum')?->id ?: $request->ip()));
         RateLimiter::for('auth', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
         // Staff sign-in (Nova, through config/fortify.php): 5 tries a minute per email and address,
         // and 20 a minute per address across all emails.
