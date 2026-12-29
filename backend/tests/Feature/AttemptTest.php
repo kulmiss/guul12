@@ -9,6 +9,7 @@ use App\Models\AttemptAnswer;
 use App\Models\Question;
 use App\Models\User;
 use App\Services\Settings;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -258,5 +259,28 @@ class AttemptTest extends TestCase
 
         $this->deleteJson("/api/v1/bookmarks/{$question->id}")->assertOk();
         $this->getJson('/api/v1/bookmarks')->assertJsonPath('question_ids', []);
+    }
+
+    /**
+     * The app's bookmark sync can run twice at once and send the same bookmark twice. Here the
+     * other request saves it just after this one looked for it: that must not be a server error.
+     */
+    public function test_the_same_bookmark_saved_by_two_requests_at_once(): void
+    {
+        $question = Question::factory()->create();
+        $done = false;
+        DB::listen(function (QueryExecuted $query) use (&$done, $question): void {
+            if (! $done && preg_match('/^select \* from [`"]bookmarks[`"] where/i', $query->sql) === 1) {
+                $done = true;
+                DB::table('bookmarks')->insert(['user_id' => $this->student->id, 'question_id' => $question->id, 'created_at' => now(), 'updated_at' => now()]);
+            }
+        });
+
+        $this->putJson("/api/v1/bookmarks/{$question->id}")->assertOk();
+        $this->assertSame(1, DB::table('bookmarks')->count());
+
+        // Already saved before: the insert meets the existing one and keeps it.
+        $this->putJson("/api/v1/bookmarks/{$question->id}")->assertOk();
+        $this->getJson('/api/v1/bookmarks')->assertJsonPath('question_ids', [$question->id]);
     }
 }
