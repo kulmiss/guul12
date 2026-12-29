@@ -497,7 +497,7 @@ class Repository {
       subjectId: header.subjectId,
       title: header.title,
       minutes: header.minutes,
-      questions: asList(json['questions']).map((e) => Question.fromJson(asMap(e))).toList(),
+      questions: Question.listFromJson(json['questions']),
       passages: {
         for (final p in asList(json['passages']).map((e) => Passage.fromJson(asMap(e)))) p.id: p,
       },
@@ -513,7 +513,7 @@ class Repository {
       subjectId: subjectId,
       title: title,
       minutes: asInt(exam['minutes']),
-      questions: asList(json['questions']).map((e) => Question.fromJson(asMap(e))).toList(),
+      questions: Question.listFromJson(json['questions']),
       passages: {
         for (final p in asList(json['passages']).map((e) => Passage.fromJson(asMap(e)))) p.id: p,
       },
@@ -611,7 +611,6 @@ class Repository {
   Future<List<ExamRecord>> examResults() async =>
       (await db.examResults()).map(ExamRecord.fromJson).toList();
 
-  /// Asks the server again, e.g. for "better than X%" once more students took the mock.
   /// The student's battles of the last 7 days (online only).
   Future<List<BattleInfo>> battles() async {
     final json = await _authed(() => api.get('battles'));
@@ -684,6 +683,7 @@ class Repository {
     return WeeklyLeaderboard.fromJson(await _authed(() => api.get('leaderboard')));
   }
 
+  /// Asks the server again, e.g. for "better than X%" once more students took the mock.
   Future<ExamRecord?> refreshExamResult(String clientUuid) async {
     final json = await _authed(() => api.get('attempts/$clientUuid'));
     await _keepExamDetails(clientUuid, json);
@@ -829,6 +829,9 @@ class Repository {
       await refreshProfile();
       return true;
     } on ApiException {
+      return false;
+    } on FormatException {
+      // An answer this app version cannot read: try again at the next sync, never crash.
       return false;
     }
   }

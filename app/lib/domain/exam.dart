@@ -46,7 +46,7 @@ class ExamPaper {
     subjectId: asInt(json['subject_id']),
     title: asString(json['title']),
     minutes: asInt(json['minutes']),
-    questions: asList(json['questions']).map((e) => Question.fromJson(asMap(e))).toList(),
+    questions: Question.listFromJson(json['questions']),
     passages: {
       for (final p in asList(json['passages']).map((e) => Passage.fromJson(asMap(e)))) p.id: p,
     },

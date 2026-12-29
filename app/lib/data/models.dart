@@ -50,10 +50,16 @@ enum QuestionType {
 
   final String wire;
 
-  static QuestionType fromWire(String value) => QuestionType.values.firstWhere(
-    (t) => t.wire == value,
-    orElse: () => throw FormatException('Unknown question type $value'),
-  );
+  static QuestionType fromWire(String value) =>
+      tryWire(value) ?? (throw FormatException('Unknown question type $value'));
+
+  /// Null for a type this app version does not know (added on the server later).
+  static QuestionType? tryWire(Object? value) {
+    for (final t in QuestionType.values) {
+      if (t.wire == value) return t;
+    }
+    return null;
+  }
 
   bool get isSingleKey =>
       this == singleChoice || this == trueFalse || this == imageChoice || this == passageChoice;
@@ -365,6 +371,13 @@ class Question {
     required this.options,
   });
 
+  /// A list of questions. One of a type this app version does not know (added on the server
+  /// later) is left out, so the rest of the chapter or exam still works.
+  static List<Question> listFromJson(Object? raw) => [
+    for (final e in asList(raw).map(asMap))
+      if (QuestionType.tryWire(e['type']) != null) Question.fromJson(e),
+  ];
+
   factory Question.fromJson(Map<String, Object?> json) => Question(
     id: asInt(json['id']),
     chapterId: asInt(json['chapter_id']),
@@ -431,7 +444,7 @@ class ChapterContent {
         .toList(),
     flashcards: asList(json['flashcards']).map((e) => Flashcard.fromJson(asMap(e))).toList(),
     passages: asList(json['passages']).map((e) => Passage.fromJson(asMap(e))).toList(),
-    questions: asList(json['questions']).map((e) => Question.fromJson(asMap(e))).toList(),
+    questions: Question.listFromJson(json['questions']),
   );
 
   final ChapterHeader header;
@@ -733,7 +746,7 @@ class DailyChallengeInfo {
     final result = json['result'];
     return DailyChallengeInfo(
       date: asString(json['date']),
-      questions: asList(json['questions']).map((e) => Question.fromJson(asMap(e))).toList(),
+      questions: Question.listFromJson(json['questions']),
       result: result is Map ? ChallengeResult.fromJson(asMap(result)) : null,
     );
   }
@@ -870,7 +883,7 @@ class BattleWithQuestions {
 
   factory BattleWithQuestions.fromJson(Map<String, Object?> json) => BattleWithQuestions(
     battle: BattleInfo.fromJson(asMap(json['battle'])),
-    questions: asList(json['questions']).map((e) => Question.fromJson(asMap(e))).toList(),
+    questions: Question.listFromJson(json['questions']),
   );
 
   final BattleInfo battle;

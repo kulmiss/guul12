@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guul12/data/api_client.dart';
+import 'package:guul12/data/models.dart';
 import 'package:guul12/data/repository.dart';
 
 import '../support/fake_server.dart';
@@ -60,6 +61,38 @@ void main() {
     expect(first.questions.single.id, 2101);
     expect(second.summary?.formulas.single.latex, r't = \sqrt{\frac{2h}{g}}');
     expect(server.chapterDownloads[21], 1);
+  });
+
+  // Bug hunt 4: one question of a type this app version does not know made the whole chapter fail.
+  test(
+    'a question of an unknown (newer) type is left out; the rest of the chapter works',
+    () async {
+      final (repo, server, _) = await makeRepository();
+      await repo.syncAll();
+      final sample = server.chapterJson(21);
+      final known = asList(sample['questions']).map(asMap).toList();
+      server.chapterBodies[21] = {
+        for (final e in sample.entries)
+          if (e.key != 'cursor' && e.key != 'chapter') e.key: e.value,
+        'questions': [
+          ...known,
+          {...known.first, 'id': 2199, 'type': 'drawing_board'},
+        ],
+      };
+
+      final chapter = await repo.chapter(21);
+
+      expect(chapter.questions.map((q) => q.id), [for (final q in known) q['id']]);
+    },
+  );
+
+  // Bug hunt 4: syncAll promised never to throw, but a malformed answer escaped it, so the
+  // online flag and the screens' refresh after a sync were skipped.
+  test('a malformed server answer ends the sync quietly', () async {
+    final (repo, server, _) = await makeRepository();
+    server.rawReplies['GET catalog'] = '{"subjects": "oops"}';
+
+    expect(await repo.syncAll(), isFalse);
   });
 
   test('opening a chapter that was never downloaded while offline fails clearly', () async {

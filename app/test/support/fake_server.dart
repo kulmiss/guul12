@@ -370,10 +370,16 @@ class FakeServer {
   /// Holds back the answer to "METHOD path" (path without /api/v1/) until the completer completes.
   final holds = <String, Completer<void>>{};
 
+  /// Answers "METHOD path" with this body as it is (to test a malformed or future server answer).
+  final rawReplies = <String, String>{};
+
   http.Client client() => MockClient((request) async {
     calls.add('${request.method} ${request.url.path}');
     if (!online) throw const SocketException('offline');
-    await holds['${request.method} ${request.url.path.replaceFirst('/api/v1/', '')}']?.future;
+    final route = '${request.method} ${request.url.path.replaceFirst('/api/v1/', '')}';
+    await holds[route]?.future;
+    final raw = rawReplies[route];
+    if (raw != null) return http.Response(raw, 200, headers: {'content-type': 'application/json'});
 
     // Branding logos are plain files on the server (no API, no token).
     if (request.url.path.startsWith('/storage/branding/')) {
