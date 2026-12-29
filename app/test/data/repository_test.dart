@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guul12/data/api_client.dart';
 import 'package:guul12/data/models.dart';
@@ -267,6 +269,46 @@ void main() {
     await repo.refreshConfig();
     expect(tokens.token, startsWith('t'));
     expect(server.registrations, 2);
+  });
+
+  Map<String, Object?> configWith(Map<String, Object?> settings) => {
+    'settings': {
+      'exam_date': '2027-06-29',
+      'free_random_exams_per_day': 1,
+      'min_supported_build': 1,
+      'recommended_build': 1,
+      'maintenance_message': null,
+      'paper_max_score': 100,
+      ...settings,
+    },
+    'features': {'battles': true},
+    'premium': false,
+    'show_ads': false,
+  };
+
+  test('a config the app cannot read does not replace the saved one', () async {
+    final (repo, server, _) = await makeRepository();
+    await repo.syncAll();
+    expect((await repo.config()).minSupportedBuild, 1);
+
+    server.rawReplies['GET config'] = jsonEncode(configWith({'min_supported_build': '5'}));
+    await expectLater(repo.refreshConfig(), throwsFormatException);
+
+    // The phone keeps working with the last good settings.
+    final saved = await repo.config();
+    expect(saved.minSupportedBuild, 1);
+    expect(saved.examDate, DateTime(2027, 6, 29));
+  });
+
+  test('an exam date the app cannot read means "not announced yet"', () async {
+    final (repo, server, _) = await makeRepository();
+    await repo.syncAll();
+    server.rawReplies['GET config'] = jsonEncode(configWith({'exam_date': '29/06/2027'}));
+
+    final config = await repo.refreshConfig();
+
+    expect(config.examDate, isNull);
+    expect((await repo.config()).examDate, isNull);
   });
 
   test('bookmarks work offline and sync later', () async {

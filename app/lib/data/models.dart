@@ -551,7 +551,8 @@ class AppConfig {
     final features = asMap(json['features']).map((k, v) => MapEntry(k, asBool(v)));
     final exam = asStringOrNull(settings['exam_date']);
     return AppConfig(
-      examDate: exam == null ? null : DateTime.parse(exam),
+      // A date the app cannot read counts as "not announced yet".
+      examDate: exam == null ? null : DateTime.tryParse(exam),
       minSupportedBuild: asInt(settings['min_supported_build']),
       recommendedBuild: asInt(settings['recommended_build']),
       maintenanceMessage: asStringOrNull(settings['maintenance_message']),

@@ -278,8 +278,9 @@ class Repository {
 
   Future<AppConfig> refreshConfig() async {
     final json = await _authed(() => api.get('config'));
-    await db.writeJson(Keys.config, json);
+    // Read before saving: an answer the app cannot read must not replace the last good settings.
     final config = AppConfig.fromJson(json);
+    await db.writeJson(Keys.config, json);
     await _refreshLogo(Keys.logoLight, config.branding.logoLightUrl);
     await _refreshLogo(Keys.logoDark, config.branding.logoDarkUrl);
     return config;
