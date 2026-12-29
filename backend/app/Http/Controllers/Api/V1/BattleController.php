@@ -12,6 +12,7 @@ use App\Services\FeatureSwitches;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class BattleController extends Controller
 {
@@ -57,14 +58,23 @@ class BattleController extends Controller
         if ($blocked = $this->needsNickname($me)) {
             return $blocked;
         }
-        if ($this->battles->startedToday($me) >= BattleService::MAX_PER_DAY) {
+        $subjectId = isset($data['subject_id']) ? (int) $data['subject_id'] : null;
+
+        // Count and start under a lock on the student, so battles started at the same moment
+        // cannot all pass the daily limit.
+        $battle = DB::transaction(function () use ($me, $data, $subjectId): Battle|false|null {
+            User::query()->whereKey($me->id)->lockForUpdate()->value('id');
+            if ($this->battles->startedToday($me) >= BattleService::MAX_PER_DAY) {
+                return false;
+            }
+
+            return $data['type'] === 'random'
+                ? $this->battles->quick($me, $subjectId)
+                : $this->battles->forFriend($me, $subjectId);
+        });
+        if ($battle === false) {
             return response()->json(['code' => 'battle_limit', 'message' => 'Enough battles for today.'], 429);
         }
-
-        $subjectId = isset($data['subject_id']) ? (int) $data['subject_id'] : null;
-        $battle = $data['type'] === 'random'
-            ? $this->battles->quick($me, $subjectId)
-            : $this->battles->forFriend($me, $subjectId);
         if ($battle === null) {
             return response()->json(['code' => 'no_questions', 'message' => 'No questions yet'], 404);
         }

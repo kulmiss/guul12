@@ -15,10 +15,12 @@ use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\HttpFoundation\Response;
+use Tests\Support\ChecksDailyLimitLock;
 use Tests\TestCase;
 
 class QualityGateTest extends TestCase
 {
+    use ChecksDailyLimitLock;
     use RefreshDatabase;
 
     private function fresh(Question $question): Question
@@ -86,6 +88,14 @@ class QualityGateTest extends TestCase
             $this->report($q, user: $student)->assertCreated();
         }
         $this->report($oneMore, user: $student)->assertStatus(429)->assertJsonPath('code', 'report_limit');
+    }
+
+    public function test_the_daily_report_count_and_the_new_report_happen_under_one_lock(): void
+    {
+        $student = User::factory()->create();
+        $question = Question::factory()->status(QuestionStatus::Beta)->create();
+        $this->assertCountedAndSavedUnderOneLock('question_reports', $student->id,
+            fn () => $this->report($question, user: $student)->assertCreated());
     }
 
     public function test_daily_report_limit_follows_the_addis_ababa_day(): void

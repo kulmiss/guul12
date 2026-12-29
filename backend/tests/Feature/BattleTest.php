@@ -13,10 +13,12 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use Tests\Support\ChecksDailyLimitLock;
 use Tests\TestCase;
 
 class BattleTest extends TestCase
 {
+    use ChecksDailyLimitLock;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -192,6 +194,13 @@ class BattleTest extends TestCase
         $id = $this->as($ayan)->postJson('/api/v1/battles', ['type' => 'friend'])->json('battle.id');
         Carbon::setTestNow(Carbon::now()->addHours(BattleService::HOURS + 1));
         $this->getJson("/api/v1/battles/{$id}")->assertJsonPath('battle.status', 'expired');
+    }
+
+    public function test_the_daily_battle_count_and_the_new_battle_happen_under_one_lock(): void
+    {
+        $me = $this->student('Lock');
+        $this->as($me)->assertCountedAndSavedUnderOneLock('battles', $me->id,
+            fn () => $this->postJson('/api/v1/battles', ['type' => 'friend'])->assertCreated());
     }
 
     public function test_rules_nickname_limit_switch_privacy(): void

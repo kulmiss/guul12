@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use Tests\Support\ChecksDailyLimitLock;
 use Tests\TestCase;
 
 /**
@@ -25,6 +26,7 @@ use Tests\TestCase;
  */
 class NicknameReportTest extends TestCase
 {
+    use ChecksDailyLimitLock;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -142,6 +144,16 @@ class NicknameReportTest extends TestCase
         // A third tap meets the saved report: no error, nothing new.
         $this->postJson('/api/v1/nickname-reports', ['ref' => $ref, 'reason' => 'rude'])->assertOk();
         $this->assertDatabaseCount('nickname_reports', 1);
+    }
+
+    public function test_the_daily_report_count_and_the_new_report_happen_under_one_lock(): void
+    {
+        $me = $this->student('Ayan');
+        $other = $this->student('Badname');
+        $this->studied($other);
+        $ref = $this->refOf($me, 'Badname');
+        $this->assertCountedAndSavedUnderOneLock('nickname_reports', $me->id,
+            fn () => $this->postJson('/api/v1/nickname-reports', ['ref' => $ref, 'reason' => 'rude'])->assertCreated());
     }
 
     public function test_bad_requests_are_refused(): void

@@ -11,6 +11,7 @@ use App\Services\Quality\QualityGate;
 use App\Support\LocalTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class ReportController extends Controller
@@ -30,16 +31,22 @@ class ReportController extends Controller
             'note' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $today = QuestionReport::query()->where('user_id', $user->id)->where('created_at', '>=', LocalTime::startOfToday())->count();
-        if ($today >= self::DAILY_LIMIT) {
-            return response()->json(['code' => 'report_limit', 'message' => 'Thanks! You have sent many reports today. Please try again tomorrow.'], 429);
-        }
-
         $note = isset($data['note']) && is_string($data['note']) ? trim($data['note']) : null;
-        [$report, $created] = $gate->report($user, $question, ReportReason::from((string) $data['reason']), $note === '' ? null : $note);
 
-        return response()->json([
-            'report' => ['id' => $report->id, 'question_id' => $report->question_id, 'reason' => $report->reason->value],
-        ], $created ? 201 : 200);
+        // Count and save under a lock on the student, so reports sent at the same moment cannot
+        // all pass the daily limit.
+        return DB::transaction(function () use ($user, $question, $gate, $data, $note): JsonResponse {
+            User::query()->whereKey($user->id)->lockForUpdate()->value('id');
+            $today = QuestionReport::query()->where('user_id', $user->id)->where('created_at', '>=', LocalTime::startOfToday())->count();
+            if ($today >= self::DAILY_LIMIT) {
+                return response()->json(['code' => 'report_limit', 'message' => 'Thanks! You have sent many reports today. Please try again tomorrow.'], 429);
+            }
+
+            [$report, $created] = $gate->report($user, $question, ReportReason::from((string) $data['reason']), $note === '' ? null : $note);
+
+            return response()->json([
+                'report' => ['id' => $report->id, 'question_id' => $report->question_id, 'reason' => $report->reason->value],
+            ], $created ? 201 : 200);
+        });
     }
 }
