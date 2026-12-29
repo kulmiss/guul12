@@ -22,8 +22,9 @@ class NicknameFilter
 
     /**
      * Real names and words that contain a blocked word (Nazir and Nazim contain "nazi", the Ethiopian
-     * name Shitaye contains "shit", "grape" contains "rape"). They are taken out before the check, so a
-     * rude word next to them is still caught. More can be added in config/nickname_blocklist.php.
+     * name Shitaye contains "shit", "grape" contains "rape"). A blocked word that lies wholly inside one
+     * is allowed; one next to it, or sharing only some letters, is still caught. More can be added in
+     * config/nickname_blocklist.php.
      *
      * @var list<string>
      */
@@ -35,19 +36,49 @@ class NicknameFilter
     public function isAllowed(string $nickname): bool
     {
         $squashed = self::squash($nickname);
+
+        // Where the allowed names sit (start and end, in letters).
+        $names = [];
         foreach ($this->allowedWords() as $word) {
-            $squashed = str_replace($word, ' ', $squashed);
+            foreach (self::positions($squashed, $word) as $start) {
+                $names[] = [$start, $start + mb_strlen($word)];
+            }
         }
 
         foreach ($this->words() as $word) {
             $needle = self::squash($word);
-
-            if ($needle !== '' && str_contains($squashed, $needle)) {
-                return false;
+            if ($needle === '') {
+                continue;
+            }
+            foreach (self::positions($squashed, $needle) as $start) {
+                $end = $start + mb_strlen($needle);
+                // Harmless only when it lies wholly inside an allowed name ("nazi" in "Nazir"); one
+                // that only shares a letter with it ("rape" in "Nazirape") is caught.
+                $inside = array_filter($names, fn (array $n): bool => $n[0] <= $start && $end <= $n[1]);
+                if ($inside === []) {
+                    return false;
+                }
             }
         }
 
         return true;
+    }
+
+    /**
+     * Every place (in letters) where [$needle] starts in [$haystack], overlapping ones too.
+     *
+     * @return list<int>
+     */
+    private static function positions(string $haystack, string $needle): array
+    {
+        $found = [];
+        $offset = 0;
+        while (($at = mb_strpos($haystack, $needle, $offset)) !== false) {
+            $found[] = $at;
+            $offset = $at + 1;
+        }
+
+        return $found;
     }
 
     public static function squash(string $text): string
@@ -59,7 +90,7 @@ class NicknameFilter
     }
 
     /**
-     * Squashed, longest first (so "nazira" is not left as "a" plus a shorter match).
+     * The allowed names, squashed like the nickname.
      *
      * @return list<string>
      */
@@ -67,10 +98,8 @@ class NicknameFilter
     {
         /** @var list<string> $extra */
         $extra = config('nickname_blocklist.allowed', []);
-        $words = array_values(array_unique(array_filter(array_map(self::squash(...), [...self::ALLOWED, ...$extra]))));
-        usort($words, fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
 
-        return $words;
+        return array_values(array_unique(array_filter(array_map(self::squash(...), [...self::ALLOWED, ...$extra]))));
     }
 
     /**

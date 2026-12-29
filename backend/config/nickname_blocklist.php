@@ -9,7 +9,7 @@ return [
 
     /*
     | Real names or words that contain a blocked word and must stay allowed (e.g. "Nazir" contains
-    | "nazi"). They are taken out before the check, so a rude word next to them is still caught.
+    | "nazi"). A blocked word wholly inside one is allowed; a rude word next to it is still caught.
     */
     'allowed' => [],
 ];

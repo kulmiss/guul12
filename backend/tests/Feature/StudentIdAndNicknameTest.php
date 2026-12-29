@@ -95,6 +95,20 @@ class StudentIdAndNicknameTest extends TestCase
         }
     }
 
+    /** An allowed name must not hide a rude word that only shares letters with it. */
+    public function test_a_rude_word_overlapping_an_allowed_name_is_still_caught(): void
+    {
+        $filter = new NicknameFilter;
+
+        // Nazirape and Dicksonazi: the rude word shares a letter with the name; the others sit next to it.
+        foreach (['Nazirape', 'Shitayesex', 'Grapenazi', 'Dicksonazi', 'Essexshit'] as $name) {
+            $this->assertFalse($filter->isAllowed($name), $name);
+        }
+        foreach (['Nazirnazim', 'Shitayegrape', 'Dickson'] as $name) {
+            $this->assertTrue($filter->isAllowed($name), $name);
+        }
+    }
+
     public function test_extra_allowed_words_from_config(): void
     {
         config(['nickname_blocklist.words' => ['badword'], 'nickname_blocklist.allowed' => ['badwordia']]);
