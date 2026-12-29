@@ -148,10 +148,35 @@ class Settings
         $out = [];
 
         foreach (self::publicKeys() as $key) {
-            $out[$key] = $this->get($key);
+            $out[$key] = $this->publicValue($key);
         }
 
         return $out;
+    }
+
+    /**
+     * A value for the app in the type it reads, whatever was typed in Nova (values are JSON typed
+     * by hand). The app cannot read anything else, so one typo would break every phone's settings,
+     * old app versions too. A bad number becomes the default; a bad date or message, none.
+     */
+    private function publicValue(string $key): mixed
+    {
+        return match ($key) {
+            'exam_date' => self::validDate($this->get($key)),
+            'maintenance_message' => is_string($this->get($key)) ? $this->get($key) : null,
+            default => $this->int($key),
+        };
+    }
+
+    /** The value when it is a real date written Y-m-d (as the app reads it), else null. */
+    public static function validDate(mixed $value): ?string
+    {
+        if (! is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
+            return null;
+        }
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+
+        return $date !== false && $date->format('Y-m-d') === $value ? $value : null;
     }
 
     public function flush(): void
