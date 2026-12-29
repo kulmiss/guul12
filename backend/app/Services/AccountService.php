@@ -10,6 +10,7 @@ use App\Models\Device;
 use App\Models\PremiumGrant;
 use App\Models\User;
 use App\Services\Auth\GoogleIdentity;
+use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,8 @@ use Illuminate\Support\Facades\DB;
  */
 class AccountService
 {
+    use DetectsConcurrencyErrors;
+
     public function __construct(private readonly StudentIdGenerator $ids) {}
 
     /**
@@ -32,7 +35,10 @@ class AccountService
         $hardware = $deviceKey === null ? null : Device::hashHardwareKey($deviceKey);
         $now = Carbon::now();
 
-        return DB::transaction(function () use ($hash, $hardware, $platform, $appVersion, $now): array {
+        // The same install can register twice at once (all of the app's requests signed out
+        // together). On MySQL the second one then meets a deadlock; it tries again and finds the
+        // account the first one made.
+        return $this->againOnDeadlock(fn (): array => DB::transaction(function () use ($hash, $hardware, $platform, $appVersion, $now): array {
             $device = Device::query()->with('user')->where('device_hash', $hash)->lockForUpdate()->first();
 
             if ($device !== null) {
@@ -62,7 +68,29 @@ class AccountService
             ]);
 
             return [$user, true];
-        });
+        }));
+    }
+
+    /**
+     * Runs [$work] again (at most 3 times in all) when the database stopped it because another
+     * request held the same rows. Any other error is thrown at once.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
+     */
+    private function againOnDeadlock(callable $work): mixed
+    {
+        for ($try = 1; ; $try++) {
+            try {
+                return $work();
+            } catch (\Throwable $e) {
+                if ($try >= 3 || ! $this->causedByConcurrencyError($e)) {
+                    throw $e;
+                }
+            }
+        }
     }
 
     /**

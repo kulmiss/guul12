@@ -14,6 +14,7 @@ use App\Services\Auth\GoogleIdTokenVerifier;
 use App\Services\FeatureSwitches;
 use App\Services\PremiumService;
 use App\Services\StudentIdGenerator;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -61,6 +62,64 @@ class AuthTest extends TestCase
         $this->assertTrue(StudentIdGenerator::isValid((string) $response->json('user.student_id')));
         $this->assertDatabaseCount('users', 1);
         $this->assertDatabaseCount('devices', 1);
+    }
+
+    /**
+     * The app's requests can all get "signed out" at once and each register the same install. On
+     * MySQL the second one then meets a deadlock (seen with parallel processes: 2 of 3 failed with
+     * a server error). It must try again and get the account the first one made.
+     */
+    public function test_the_same_install_registering_twice_at_once_gets_one_account(): void
+    {
+        $installId = (string) Str::uuid();
+        $this->app->instance(StudentIdGenerator::class, new class($installId) extends StudentIdGenerator
+        {
+            public int $calls = 0;
+
+            public function __construct(private readonly string $installId) {}
+
+            public function generate(): string
+            {
+                if (++$this->calls === 1) {
+                    // Meanwhile the other request made the account, and the database stopped this one.
+                    $winner = User::factory()->create();
+                    Device::query()->create([
+                        'user_id' => $winner->id, 'device_hash' => Device::hashInstallId($this->installId),
+                        'platform' => 'android', 'first_seen_at' => now(), 'last_seen_at' => now(),
+                    ]);
+                    throw new QueryException('mysql', 'insert into `devices` …', [], new \PDOException(
+                        'SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock; try restarting transaction'));
+                }
+
+                return parent::generate();
+            }
+        });
+
+        $response = $this->postJson('/api/v1/auth/device', ['install_id' => $installId, 'platform' => 'android']);
+
+        $response->assertOk()->assertJsonPath('created', false);
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('devices', 1);
+        $this->assertSame(User::query()->sole()->student_id, $response->json('user.student_id'));
+    }
+
+    public function test_other_errors_while_registering_are_not_tried_again(): void
+    {
+        $generator = new class extends StudentIdGenerator
+        {
+            public int $calls = 0;
+
+            public function generate(): string
+            {
+                $this->calls++;
+                throw new \RuntimeException('Could not generate a unique student ID.');
+            }
+        };
+        $this->app->instance(StudentIdGenerator::class, $generator);
+
+        $this->postJson('/api/v1/auth/device', ['install_id' => (string) Str::uuid(), 'platform' => 'android'])->assertServerError();
+        $this->assertSame(1, $generator->calls);
+        $this->assertDatabaseCount('users', 0);
     }
 
     public function test_install_id_is_stored_hashed(): void
