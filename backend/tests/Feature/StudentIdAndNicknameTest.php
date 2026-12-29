@@ -78,6 +78,31 @@ class StudentIdAndNicknameTest extends TestCase
         $this->assertFalse($filter->isAllowed('KULMISS official'));
     }
 
+    /**
+     * Bug hunt 4: a blocked word inside a real name blocked the name: Nazir, Nazira and Nazim
+     * ("nazi"), the Ethiopian name Shitaye ("shit"), and words like "grape" ("rape").
+     */
+    public function test_real_names_that_contain_a_blocked_word_are_allowed(): void
+    {
+        $filter = new NicknameFilter;
+
+        foreach (['Nazir', 'Nazira', 'Nazim', 'Naziha', 'Shitaye', 'Shitu', 'Grape', 'Essex', 'Nazir 12'] as $name) {
+            $this->assertTrue($filter->isAllowed($name), $name);
+        }
+        // A rude word next to an allowed one is still caught.
+        foreach (['Nazi', 'N4zi', 'Nazir nazi', 'Shitaye shit', 'Grape rape', 'nazirfuck'] as $name) {
+            $this->assertFalse($filter->isAllowed($name), $name);
+        }
+    }
+
+    public function test_extra_allowed_words_from_config(): void
+    {
+        config(['nickname_blocklist.words' => ['badword'], 'nickname_blocklist.allowed' => ['badwordia']]);
+
+        $this->assertTrue((new NicknameFilter)->isAllowed('Badwordia'));
+        $this->assertFalse((new NicknameFilter)->isAllowed('badword'));
+    }
+
     public function test_extra_blocked_words_from_config(): void
     {
         config(['nickname_blocklist.words' => ['badword']]);
