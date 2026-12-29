@@ -311,6 +311,39 @@ void main() {
     expect((await repo.config()).examDate, isNull);
   });
 
+  test('a profile change the server refuses does not stop every later sync', () async {
+    final (repo, server, _) = await makeRepository();
+    await repo.syncAll();
+
+    // 64 characters on screen, but 128 for the server: each 👍🏽 is two code points.
+    await repo.updateProfile({'city': '👍🏽' * 64, 'target_score': 450});
+
+    expect(await repo.syncAll(), isTrue, reason: 'the refused city is dropped, the rest goes on');
+    expect(server.profile['target_score'], 450, reason: 'the other change is still saved');
+    expect(server.profile['city'], isNot('👍🏽' * 64));
+    expect((await repo.profile()).targetScore, 450);
+    expect(await repo.syncAll(), isTrue);
+  });
+
+  test('a refused profile change that names no field is dropped whole', () async {
+    final (repo, server, _) = await makeRepository();
+    await repo.syncAll();
+    server.refuseProfileUnexplained = true;
+
+    await repo.updateProfile({'grade': 11});
+    expect(await repo.syncAll(), isTrue);
+
+    server.refuseProfileUnexplained = false;
+    final patches = server.calls.where((c) => c == 'PATCH /api/v1/me').length;
+    expect(await repo.syncAll(), isTrue);
+    expect(
+      server.calls.where((c) => c == 'PATCH /api/v1/me').length,
+      patches,
+      reason: 'not sent again',
+    );
+    expect(server.profile['grade'], isNot(11));
+  });
+
   test('bookmarks work offline and sync later', () async {
     final (repo, server, _) = await makeRepository();
     await repo.syncAll();

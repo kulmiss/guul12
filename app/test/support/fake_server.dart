@@ -367,6 +367,9 @@ class FakeServer {
     ],
   };
 
+  /// PATCH me answers 422 without saying which field was refused.
+  bool refuseProfileUnexplained = false;
+
   /// Holds back the answer to "METHOD path" (path without /api/v1/) until the completer completes.
   final holds = <String, Completer<void>>{};
 
@@ -520,6 +523,18 @@ class FakeServer {
         final changes = body();
         if (refusedNicknames.contains(changes['nickname'])) {
           return json({'message': 'Please choose another nickname.'}, 422);
+        }
+        if (refuseProfileUnexplained) return json({'message': 'The given data was invalid.'}, 422);
+        // Like the server: at most 64 characters, counted as code points (an emoji with a skin
+        // tone is one character on screen but two here).
+        final city = changes['city'];
+        if (city is String && city.runes.length > 64) {
+          return json({
+            'message': 'The city field must not be greater than 64 characters.',
+            'errors': {
+              'city': ['The city field must not be greater than 64 characters.'],
+            },
+          }, 422);
         }
         profile.addAll(changes);
         return json({'user': profile});

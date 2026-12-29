@@ -225,18 +225,38 @@ class Repository {
   }
 
   Future<void> uploadProfile() async {
-    final pending = await db.readJson(Keys.pendingProfile);
-    if (pending == null || pending.isEmpty) return;
-    final body = {...pending};
-    // The server only accepts `onboarded: true`.
-    if (body['onboarded'] != true) body.remove('onboarded');
-    final json = await _authed(() => api.patch('me', body));
-    await _saveServerProfile(asMap(json['user']));
-    // Only clear what was sent; newer local edits stay pending.
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final pending = await db.readJson(Keys.pendingProfile);
+      if (pending == null || pending.isEmpty) return;
+      final body = {...pending};
+      // The server only accepts `onboarded: true`.
+      if (body['onboarded'] != true) body.remove('onboarded');
+      final Map<String, Object?> json;
+      try {
+        json = await _authed(() => api.patch('me', body));
+      } on ApiException catch (e) {
+        if (e.status != 422) rethrow;
+        // The server refused a change (e.g. a city longer than it allows). Kept waiting, it would
+        // stop every later sync, so the refused fields are dropped (the server keeps its value)
+        // and the rest is sent again. If the server does not say which, all that was sent goes.
+        await _clearPending(pending, only: attempt == 0 && e.fields.isNotEmpty ? e.fields : null);
+        continue;
+      }
+      await _saveServerProfile(asMap(json['user']));
+      await _clearPending(pending);
+      return;
+    }
+  }
+
+  /// Clears what was sent ([sent], or only its [only] fields); newer local edits stay pending.
+  Future<void> _clearPending(Map<String, Object?> sent, {Set<String>? only}) async {
     final now = await db.readJson(Keys.pendingProfile) ?? const {};
     final remaining = {
       for (final e in now.entries)
-        if (!pending.containsKey(e.key) || pending[e.key] != e.value) e.key: e.value,
+        if (!sent.containsKey(e.key) ||
+            sent[e.key] != e.value ||
+            (only != null && !only.contains(e.key)))
+          e.key: e.value,
     };
     await db.writeJson(Keys.pendingProfile, remaining);
   }
