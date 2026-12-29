@@ -235,12 +235,14 @@ class ReferralTest extends TestCase
         $inviter = User::factory()->create();
         $this->inviteMany($inviter, 9);
         $this->assertSame(2, PremiumGrant::query()->count());
-        $this->assertSame(1, $this->codeOfSummary($inviter)['waiting_rewards']);
+        $first = $this->codeOfSummary($inviter);
+        $this->assertSame(1, $first['waiting_rewards']);
 
         // Still the same month: it keeps waiting.
         Carbon::setTestNow(Carbon::parse('2026-11-30 20:00', 'UTC')); // 30 November 23:00 in Addis Ababa
-        $this->assertSame(1, $this->codeOfSummary($inviter)['waiting_rewards']);
-        $this->assertSame(2, PremiumGrant::query()->count());
+        $lateInMonth = $this->codeOfSummary($inviter);
+        $this->assertSame(1, $lateInMonth['waiting_rewards']);
+        $this->assertDatabaseCount('premium_grants', 2);
 
         // Next month, with no new friend: the app said it waits for next month, so it comes now.
         Carbon::setTestNow(Carbon::parse('2026-11-30 21:30', 'UTC')); // 1 December 00:30 in Addis Ababa
