@@ -173,6 +173,9 @@ class Repository {
   /// Saves the server's profile, and remembers the last Premium end date seen (the server stops
   /// sending it once Premium has ended; the phone uses it for "Your Premium ended on …").
   Future<void> _saveServerProfile(Map<String, Object?> user) async {
+    // Read before saving (throws FormatException): a profile the app cannot read must not
+    // replace the last good one.
+    Profile.fromJson(user);
     await db.writeJson(Keys.serverProfile, user);
     final until = asStringOrNull(asMap(user['premium'])['until']);
     if (until != null) await db.writeString(Keys.lastPremiumUntil, until);
@@ -318,8 +321,9 @@ class Repository {
 
   Future<Catalog> refreshCatalog() async {
     final json = await _authed(() => api.get('catalog'));
-    await db.writeJson(Keys.catalog, json);
+    // Read before saving, as for the config.
     final catalog = Catalog.fromJson(json);
+    await db.writeJson(Keys.catalog, json);
     if (await db.readInt(Keys.cursor) == 0) await db.writeInt(Keys.cursor, catalog.cursor);
     return catalog;
   }
@@ -337,8 +341,9 @@ class Repository {
     final key = '${Keys.textbookReviewPrefix}$unitId';
     try {
       final json = await _authed(() => api.get('units/$unitId/review'));
+      final review = TextbookReview.fromJson(json);
       await db.writeJson(key, json);
-      return TextbookReview.fromJson(json);
+      return review;
     } on ApiException catch (e) {
       final saved = e.isOffline ? await db.readJson(key) : null;
       if (saved == null) rethrow;
@@ -362,8 +367,9 @@ class Repository {
 
   Future<ChapterContent> downloadChapter(int id) async {
     final json = await _authed(() => api.get('chapters/$id'));
+    final chapter = ChapterContent.fromJson(json);
     await db.saveChapter(id, json, _clock());
-    return ChapterContent.fromJson(json);
+    return chapter;
   }
 
   /// Downloads only what changed since the last sync. Returns the number of chapters refreshed.
@@ -490,22 +496,17 @@ class Repository {
 
   Future<List<MockHeader>> refreshMocks() async {
     final json = await _authed(() => api.get('mocks'));
+    final mocks = asList(json['mocks']).map((e) => MockHeader.fromJson(asMap(e))).toList();
     await db.writeJson(Keys.mocks, json);
-    return asList(json['mocks']).map((e) => MockHeader.fromJson(asMap(e))).toList();
+    return mocks;
   }
 
   /// A fixed mock, from the phone if its questions have not changed; downloaded otherwise.
   /// Throws [ApiException] (`premium_required`, offline).
   Future<ExamPaper> mockPaper(MockHeader header) async {
     final saved = await db.mock(header.id, header.contentHash);
-    final Map<String, Object?> json;
-    if (saved != null) {
-      json = saved;
-    } else {
-      json = await _authed(() => api.get('mocks/${header.id}'));
-      await db.saveMock(header.id, header.contentHash, json);
-    }
-    return ExamPaper(
+    final Map<String, Object?> json = saved ?? await _authed(() => api.get('mocks/${header.id}'));
+    final paper = ExamPaper(
       kind: ExamKind.fixed,
       mockId: header.id,
       subjectId: header.subjectId,
@@ -516,6 +517,9 @@ class Repository {
         for (final p in asList(json['passages']).map((e) => Passage.fromJson(asMap(e)))) p.id: p,
       },
     );
+    // Saved only once it could be read.
+    if (saved == null) await db.saveMock(header.id, header.contentHash, json);
+    return paper;
   }
 
   /// A random mock from the server. Throws [ApiException] (`daily_limit`, `no_questions`, offline).
