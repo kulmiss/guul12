@@ -58,6 +58,8 @@ class _ExamScreenState extends ConsumerState<ExamScreen> with WidgetsBindingObse
 
   Future<void> _load() async {
     await ref.read(uptimeClockProvider).start();
+    // The student may have left while the phone's clock answered (`ref` is unsafe then).
+    if (!mounted) return;
     final session = await ref.read(repositoryProvider).examInProgress();
     if (!mounted) return;
     setState(() {

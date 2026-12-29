@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guul12/services/uptime_clock.dart';
 import 'package:material_ui/material_ui.dart';
@@ -170,6 +172,31 @@ void main() {
     expect(find.text('Clear answer'), findsOneWidget);
   });
 
+  // Bug hunt 4: the exam screen used `ref` after its first wait (Back pressed while it opened).
+  testWidgets('leaving the exam while it is still opening does not throw', (tester) async {
+    final uptime = _HeldUptimeClock();
+    await pumpGuul(tester, server: examServer(), uptime: uptime);
+    await openExams(tester);
+    await tapOn(tester, find.text('Physics mock exam 1'));
+    uptime.held = true;
+    await tester.tap(find.text('Start exam'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Question 1 of 4'), findsNothing, reason: 'still opening');
+
+    await tester.binding.handlePopRoute();
+    // Long enough for the page to finish closing.
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    uptime.release();
+    await settle(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Continue your exam'), findsOneWidget, reason: 'the exam was kept');
+  });
+
   testWidgets('when time is up the exam is submitted on its own', (tester) async {
     var now = testNow;
     final (_, server) = await pumpGuul(tester, server: examServer(), clock: () => now);
@@ -266,4 +293,15 @@ void main() {
     expect(find.text('Physics · My mistakes'), findsOneWidget);
     expect(find.text('1 question · 2 min'), findsOneWidget);
   });
+}
+
+/// A phone clock whose start can be held back, to leave the exam while it is still opening.
+class _HeldUptimeClock extends FakeUptimeClock {
+  bool held = false;
+  final _gate = Completer<void>();
+
+  void release() => _gate.complete();
+
+  @override
+  Future<void> start() => held ? _gate.future : Future.value();
 }
