@@ -31,15 +31,20 @@ class AdRewardController extends Controller
             return response()->json(['code' => 'feature_disabled', 'message' => 'Rewarded videos are not available.'], 403);
         }
 
-        $since = Carbon::now(RandomExamController::TIMEZONE)->startOfDay()->utc();
-        $max = $settings->int('rewarded_random_exams_per_day');
-        $today = DB::table('ad_rewards')->where('user_id', $user->id)->where('kind', self::RANDOM_EXAM)->where('created_at', '>=', $since)->count();
-        if ($today >= $max) {
-            return response()->json(['code' => 'reward_limit', 'message' => 'No more rewards today.'], 429);
-        }
+        // Count and save under a lock on the student, so requests sent at the same moment cannot
+        // all pass the daily cap.
+        return DB::transaction(function () use ($user, $settings): JsonResponse {
+            User::query()->whereKey($user->id)->lockForUpdate()->value('id');
+            $since = Carbon::now(RandomExamController::TIMEZONE)->startOfDay()->utc();
+            $max = $settings->int('rewarded_random_exams_per_day');
+            $today = DB::table('ad_rewards')->where('user_id', $user->id)->where('kind', self::RANDOM_EXAM)->where('created_at', '>=', $since)->count();
+            if ($today >= $max) {
+                return response()->json(['code' => 'reward_limit', 'message' => 'No more rewards today.'], 429);
+            }
 
-        DB::table('ad_rewards')->insert(['user_id' => $user->id, 'kind' => self::RANDOM_EXAM, 'created_at' => Carbon::now()]);
+            DB::table('ad_rewards')->insert(['user_id' => $user->id, 'kind' => self::RANDOM_EXAM, 'created_at' => Carbon::now()]);
 
-        return response()->json(['kind' => self::RANDOM_EXAM, 'remaining_today' => $max - $today - 1], 201);
+            return response()->json(['kind' => self::RANDOM_EXAM, 'remaining_today' => $max - $today - 1], 201);
+        });
     }
 }

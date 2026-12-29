@@ -14,9 +14,13 @@ use App\Models\User;
 use App\Services\FeatureSwitches;
 use App\Services\PremiumService;
 use App\Services\RandomExamBuilder;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -161,6 +165,63 @@ class RandomExamTest extends TestCase
         $this->draw()->assertCreated();
         $this->draw()->assertCreated();
         Carbon::setTestNow();
+    }
+
+    /**
+     * Many requests at the same moment must not all pass a daily count. Seen on MySQL with
+     * parallel processes: a free student got 4 random mocks when the limit was 1, and up to 6
+     * video unlocks when the limit was 2.
+     */
+    public function test_the_daily_count_and_the_new_draw_happen_under_one_lock(): void
+    {
+        $this->assertCountedAndSavedUnderOneLock('random_exam_draws', fn () => $this->draw()->assertCreated());
+    }
+
+    public function test_the_daily_video_count_and_the_new_unlock_happen_under_one_lock(): void
+    {
+        $this->assertCountedAndSavedUnderOneLock('ad_rewards',
+            fn () => $this->postJson('/api/v1/rewards', ['kind' => 'random_exam'])->assertCreated());
+    }
+
+    /**
+     * The student's row is locked, then [$table] is counted, and the new row is saved before the
+     * transaction (and so the lock) ends.
+     */
+    private function assertCountedAndSavedUnderOneLock(string $table, callable $request): void
+    {
+        $steps = [];
+        DB::listen(function (QueryExecuted $query) use (&$steps): void {
+            $steps[] = $query->sql;
+        });
+        Event::listen(TransactionCommitted::class, function () use (&$steps): void {
+            $steps[] = 'COMMIT';
+        });
+
+        $request();
+
+        $first = function (string $pattern) use (&$steps): ?int {
+            foreach ($steps as $i => $step) {
+                if (preg_match($pattern, $step) === 1) {
+                    return $i;
+                }
+            }
+
+            return null;
+        };
+        $lock = $first('/^select .* from [`"]users[`"] where [`"]users[`"]\.[`"]id[`"] = \?/i');
+        $count = $first('/^select count\(\*\) as aggregate from [`"]'.$table.'[`"]/i');
+        $insert = $first('/^insert into [`"]'.$table.'[`"]/i');
+        $commit = $first('/^COMMIT$/');
+        $this->assertNotNull($lock, 'the student row is locked');
+        $this->assertNotNull($count);
+        $this->assertNotNull($insert);
+        $this->assertNotNull($commit);
+        $this->assertLessThan($count, $lock, 'locked before counting');
+        $this->assertLessThan($insert, $count);
+        $this->assertLessThan($commit, $insert, 'saved before the lock ends');
+        if (DB::getDriverName() !== 'sqlite') {
+            $this->assertStringContainsStringIgnoringCase('for update', $steps[$lock]);
+        }
     }
 
     public function test_a_rewarded_video_unlocks_one_more_random_mock_up_to_two_a_day(): void

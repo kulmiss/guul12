@@ -39,17 +39,31 @@ class RandomExamController extends Controller
             'grade' => ['nullable', 'integer', 'between:9,12'],
         ]);
 
-        if (! $premium->isPremium($user)) {
+        $subject = Subject::query()->whereKey((int) $data['subject_id'])->firstOrFail();
+        $grade = (int) ($data['grade'] ?? $user->grade ?? 12);
+        $draw = fn (): JsonResponse => $this->draw($user, $subject, $grade, $builder, $payload);
+
+        if ($premium->isPremium($user)) {
+            return $draw();
+        }
+
+        // Free students: count and save under a lock on the student, so requests sent at the
+        // same moment cannot all pass the daily count.
+        return DB::transaction(function () use ($user, $settings, $draw): JsonResponse {
+            User::query()->whereKey($user->id)->lockForUpdate()->value('id');
             $since = Carbon::now(self::TIMEZONE)->startOfDay()->utc();
             $today = DB::table('random_exam_draws')->where('user_id', $user->id)->where('created_at', '>=', $since)->count();
             $unlocked = DB::table('ad_rewards')->where('user_id', $user->id)->where('kind', AdRewardController::RANDOM_EXAM)->where('created_at', '>=', $since)->count();
             if ($today >= $settings->int('free_random_exams_per_day') + $unlocked) {
                 return response()->json(['code' => 'daily_limit', 'message' => 'Premium'], 429);
             }
-        }
 
-        $subject = Subject::query()->whereKey((int) $data['subject_id'])->firstOrFail();
-        $grade = (int) ($data['grade'] ?? $user->grade ?? 12);
+            return $draw();
+        });
+    }
+
+    private function draw(User $user, Subject $subject, int $grade, RandomExamBuilder $builder, ContentPayload $payload): JsonResponse
+    {
         $questions = $builder->build($subject, $grade, $grade >= 11 ? $user->stream : null, random_int(1, PHP_INT_MAX));
         if ($questions->isEmpty()) {
             return response()->json(['code' => 'no_questions', 'message' => 'No questions yet'], 404);
