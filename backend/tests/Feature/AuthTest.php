@@ -8,12 +8,14 @@ use App\Models\Attempt;
 use App\Models\Bookmark;
 use App\Models\Device;
 use App\Models\Question;
+use App\Models\Subject;
 use App\Models\User;
 use App\Services\Auth\GoogleIdTokenVerifier;
 use App\Services\FeatureSwitches;
 use App\Services\PremiumService;
 use App\Services\StudentIdGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FakeGoogleVerifier;
 use Tests\TestCase;
@@ -155,6 +157,67 @@ class AuthTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->withToken((string) $response->json('token'))->getJson('/api/v1/me')
             ->assertOk()->assertJsonPath('user.student_id', $user1['student_id']);
+    }
+
+    /**
+     * Bug hunt 4: the merge moved attempts, bookmarks, devices and Premium, then deleted the phone's
+     * account, and the database deleted everything else with it: a friend's battle, a payment request,
+     * reports, rewarded-ad unlocks, today's AI use (the daily limit reset), friends invited with the
+     * phone's code. All of it now moves to the kept account.
+     */
+    public function test_google_sign_in_on_a_new_phone_keeps_battles_payments_reports_and_more(): void
+    {
+        [$install1, $token1, $user1] = $this->registerDevice();
+        $this->withToken($token1)->postJson('/api/v1/auth/google', ['id_token' => 'good:sub-9:', 'install_id' => $install1])->assertOk();
+        $owner = User::query()->where('student_id', $user1['student_id'])->firstOrFail();
+
+        $this->app['auth']->forgetGuards();
+        [$install2, $token2, $user2] = $this->registerDevice();
+        $anon = User::query()->where('student_id', $user2['student_id'])->firstOrFail();
+        $friend = User::factory()->create(['nickname' => 'Friend']);
+        $joiner = User::factory()->create();
+        $question = Question::factory()->withOptions()->create();
+        $subject = Subject::query()->firstOrFail();
+        $explanation = DB::table('ai_explanations')->insertGetId(['question_id' => $question->id, 'question_version' => 1, 'body' => 'x', 'model' => 'm', 'input_tokens' => 1, 'output_tokens' => 1, 'cost_micro_usd' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $rows = [
+            'battles' => DB::table('battles')->insertGetId(['code' => 'ABC123', 'key' => 'g12-natural', 'is_random' => false, 'question_ids' => json_encode([$question->id]), 'creator_id' => $friend->id, 'opponent_id' => $anon->id, 'expires_at' => now()->addDay(), 'created_at' => now(), 'updated_at' => now()]),
+            'payment_requests' => DB::table('payment_requests')->insertGetId(['user_id' => $anon->id, 'plan' => 'term', 'payment_ref' => 'TX-9', 'created_at' => now(), 'updated_at' => now()]),
+            'question_reports' => DB::table('question_reports')->insertGetId(['question_id' => $question->id, 'user_id' => $anon->id, 'question_version' => 1, 'reason' => 'wrong_key', 'created_at' => now(), 'updated_at' => now()]),
+            'nickname_reports' => DB::table('nickname_reports')->insertGetId(['reporter_id' => $anon->id, 'reported_user_id' => $friend->id, 'nickname' => 'Friend', 'reason' => 'rude', 'created_at' => now(), 'updated_at' => now()]),
+            'ad_rewards' => DB::table('ad_rewards')->insertGetId(['user_id' => $anon->id, 'kind' => 'explanation', 'created_at' => now()]),
+            'ai_requests' => DB::table('ai_requests')->insertGetId(['user_id' => $anon->id, 'ai_explanation_id' => $explanation, 'cached' => false, 'created_at' => now()]),
+            'ai_feedback' => DB::table('ai_feedback')->insertGetId(['user_id' => $anon->id, 'ai_explanation_id' => $explanation, 'helpful' => true, 'created_at' => now(), 'updated_at' => now()]),
+            'reported' => DB::table('nickname_reports')->insertGetId(['reporter_id' => $friend->id, 'reported_user_id' => $anon->id, 'nickname' => 'Anon', 'reason' => 'rude', 'created_at' => now(), 'updated_at' => now()]),
+            'referrals' => DB::table('referrals')->insertGetId(['inviter_id' => $anon->id, 'invitee_id' => $joiner->id, 'created_at' => now(), 'updated_at' => now()]),
+            'random_exam_draws' => DB::table('random_exam_draws')->insertGetId(['user_id' => $anon->id, 'subject_id' => $subject->id, 'question_count' => 50, 'created_at' => now()]),
+        ];
+
+        // Rows the kept account already has, or that would point at itself, stay behind without an error.
+        DB::table('question_reports')->insert(['question_id' => $question->id, 'user_id' => $owner->id, 'question_version' => 1, 'reason' => 'typo', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('ai_feedback')->insert(['user_id' => $owner->id, 'ai_explanation_id' => $explanation, 'helpful' => false, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('nickname_reports')->insert(['reporter_id' => $owner->id, 'reported_user_id' => $friend->id, 'nickname' => 'FRIEND', 'reason' => 'rude', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('nickname_reports')->insert(['reporter_id' => $owner->id, 'reported_user_id' => $anon->id, 'nickname' => 'Anon', 'reason' => 'rude', 'created_at' => now(), 'updated_at' => now()]);
+        $selfBattle = DB::table('battles')->insertGetId(['code' => 'SELF12', 'key' => 'g12-natural', 'is_random' => false, 'question_ids' => json_encode([$question->id]), 'creator_id' => $owner->id, 'opponent_id' => $anon->id, 'expires_at' => now()->addDay(), 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->withToken($token2)->postJson('/api/v1/auth/google', ['id_token' => 'good:sub-9:', 'install_id' => $install2])
+            ->assertOk()->assertJsonPath('merged', true);
+        $this->assertDatabaseMissing('battles', ['id' => $selfBattle]);
+        $this->assertSame(0, DB::table('nickname_reports')->whereColumn('reporter_id', 'reported_user_id')->count());
+        $this->assertSame(1, DB::table('question_reports')->where('user_id', $owner->id)->count(), 'the kept report stays, the copy goes');
+
+        $this->assertDatabaseMissing('users', ['id' => $anon->id]);
+        $owners = [
+            'battles' => 'opponent_id', 'payment_requests' => 'user_id',
+            'ad_rewards' => 'user_id', 'ai_requests' => 'user_id', 'referrals' => 'inviter_id',
+            'random_exam_draws' => 'user_id',
+        ];
+        foreach ($owners as $table => $column) {
+            $this->assertSame($owner->id, DB::table($table)->where('id', $rows[$table])->value($column), $table);
+        }
+        $this->assertSame($owner->id, DB::table('nickname_reports')->where('id', $rows['reported'])->value('reported_user_id'), 'a report about the student moves');
+        // The kept account's own feedback and report win; the phone's copies go with its account.
+        $this->assertSame([0], DB::table('ai_feedback')->where('user_id', $owner->id)->pluck('helpful')->map(fn ($h) => (int) $h)->all());
+        $this->assertGreaterThanOrEqual(1, DB::table('nickname_reports')->where('reporter_id', $owner->id)->where('reported_user_id', $friend->id)->count());
     }
 
     public function test_google_sign_in_with_another_google_account_is_refused(): void

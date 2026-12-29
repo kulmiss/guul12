@@ -10,6 +10,7 @@ use App\Models\Device;
 use App\Models\PremiumGrant;
 use App\Models\User;
 use App\Services\Auth\GoogleIdentity;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -138,9 +139,64 @@ class AccountService
         // Premium paid on this phone's student ID must not be lost.
         PremiumGrant::query()->where('user_id', $from->id)->update(['user_id' => $into->id]);
 
+        $this->moveTheRest($from, $into);
+
         AuditLog::write($into, 'account.merged', $into, ['from_student_id' => $from->student_id]);
 
         $from->tokens()->delete();
         $from->delete();
+    }
+
+    /**
+     * Deleting the phone's account deletes every row that still points to it, so everything else is
+     * moved too: friends' battles, payment requests, reports, ad rewards, today's AI use (the daily
+     * limit), friends invited with this code, random exam draws. A row stays behind (and goes with the
+     * account) only where the kept account already has the same row, or where it would make the student
+     * battle, report or invite themselves. Being invited is not moved: the kept account is not new.
+     */
+    private function moveTheRest(User $from, User $into): void
+    {
+        $f = $from->id;
+        $i = $into->id;
+
+        foreach (['payment_requests', 'ad_rewards', 'ai_requests', 'random_exam_draws'] as $table) {
+            DB::table($table)->where('user_id', $f)->update(['user_id' => $i]);
+        }
+
+        DB::table('battles')->where('creator_id', $f)->where(fn ($q) => $q->whereNull('opponent_id')->orWhere('opponent_id', '!=', $i))
+            ->update(['creator_id' => $i]);
+        DB::table('battles')->where('opponent_id', $f)->where('creator_id', '!=', $i)->update(['opponent_id' => $i]);
+
+        DB::table('referrals')->where('inviter_id', $f)->where('invitee_id', '!=', $i)->update(['inviter_id' => $i]);
+
+        $this->moveUnlessKept('question_reports', 'user_id', $f, $i, ['question_id', 'question_version']);
+        $this->moveUnlessKept('ai_feedback', 'user_id', $f, $i, ['ai_explanation_id']);
+        $this->moveUnlessKept('nickname_reports', 'reporter_id', $f, $i, ['reported_user_id', 'nickname'], 'reported_user_id');
+        $this->moveUnlessKept('nickname_reports', 'reported_user_id', $f, $i, ['reporter_id', 'nickname'], 'reporter_id');
+    }
+
+    /**
+     * Moves the rows of [$table] whose [$column] is [$from] to [$into], except a row the kept account
+     * already has (same values in [$same]: a unique key) and a row whose [$otherSide] is [$into]
+     * (a report about oneself). The rows are chosen first: MySQL cannot read the table it updates.
+     * Few rows per student, so each moves on its own.
+     *
+     * @param  list<string>  $same
+     */
+    private function moveUnlessKept(string $table, string $column, int $from, int $into, array $same, ?string $otherSide = null): void
+    {
+        $key = fn (object $row): string => implode("\0", array_map(fn (string $c): string => (string) $row->{$c}, $same));
+        $kept = DB::table($table)->where($column, $into)->get($same)->map($key)->flip();
+        $ids = DB::table($table)->where($column, $from)->get(array_merge(['id'], $same))
+            ->reject(fn (object $row): bool => isset($kept[$key($row)]) || ($otherSide !== null && (int) $row->{$otherSide} === $into))
+            ->pluck('id');
+        foreach ($ids as $id) {
+            try {
+                DB::table($table)->where('id', $id)->update([$column => $into]);
+            } catch (UniqueConstraintViolationException) {
+                // The database sees a duplicate the check above missed (e.g. a nickname in other letter
+                // case): the row stays behind and goes with the phone's account.
+            }
+        }
     }
 }
