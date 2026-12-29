@@ -250,4 +250,39 @@ void main() {
     await tapOn(tester, find.text('Charts of your progress'));
     expect(find.text('Last 14 days'), findsOneWidget);
   });
+
+  testWidgets('a chart that starts empty and then gets data shows the newest point', (
+    tester,
+  ) async {
+    Widget charts(List<int?> values) => MaterialApp(
+      home: Scaffold(
+        body: Column(
+          children: [
+            StackedBarChart(
+              bars: [for (final v in values) (bottom: v ?? 0, top: 1)],
+              labels: [for (final _ in values) ''],
+              describe: (i) => 'bar ${values[i]}',
+              bottomColor: Colors.green,
+              topColor: Colors.red,
+            ),
+            PercentLineChart(
+              values: values,
+              labels: [for (final _ in values) ''],
+              describe: (i) => 'point ${values[i]}',
+              color: Colors.blue,
+            ),
+          ],
+        ),
+      ),
+    );
+
+    // Safe because the selected index is a `late` field: an empty chart never reads it, so it is
+    // first worked out from the data that arrives later (not as -1).
+    await tester.pumpWidget(charts(const []));
+    await tester.pumpWidget(charts(const [40, 70]));
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('bar 70'), findsOneWidget);
+    expect(find.text('point 70'), findsOneWidget);
+  });
 }
