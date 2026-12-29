@@ -110,6 +110,7 @@ class PremiumService
         }
 
         return DB::transaction(function () use ($student, $plan, $actor, $paymentRef, $note): PremiumGrant {
+            self::lockStudent($student);
             $now = Carbon::now();
             $start = $this->activeUntil($student, $now) ?? $now;
 
@@ -183,6 +184,7 @@ class PremiumService
         }
 
         return DB::transaction(function () use ($student, $days, $actor, $reason): PremiumGrant {
+            self::lockStudent($student);
             $now = Carbon::now();
             $before = $this->activeUntil($student, $now);
             $start = $before ?? $now;
@@ -248,6 +250,16 @@ class PremiumService
         $this->revoke($grant, $actor, $reason);
 
         return $grant;
+    }
+
+    /**
+     * Two grants for one student at the same moment (a payment and an invite reward, a double
+     * click) would both start when the current Premium ends and overlap, losing days. The second
+     * one waits here until the first is saved.
+     */
+    private static function lockStudent(User $student): void
+    {
+        User::query()->whereKey($student->id)->lockForUpdate()->value('id');
     }
 
     /** @throws AuthorizationException */
