@@ -103,8 +103,14 @@ class AnswerScorer {
     return accepted.whereType<String>().any((a) => normaliseText(a) == given);
   }
 
+  /// Every kind of space: the set `String.trim` takes off, which the server uses too
+  /// (AnswerScorer::SPACE; shared/scoring-cases.json checks both). Dart's `\s` misses U+0085.
+  static final _spaces = RegExp(
+    '[\t\n\u000B\f\r \u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+',
+  );
+
   static String normaliseText(String text) {
-    var t = text.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    var t = text.trim().toLowerCase().replaceAll(_spaces, ' ');
     while (t.isNotEmpty && ' .,;:!?'.contains(t[t.length - 1])) {
       t = t.substring(0, t.length - 1);
     }

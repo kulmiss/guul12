@@ -20,6 +20,13 @@ use App\Enums\QuestionType;
 class AnswerScorer
 {
     /**
+     * Every kind of space, the same set the app uses (Dart's String.trim): a no-break or thin space
+     * from a phone keyboard must count as a space on both sides, or the app says "Correct!" for an
+     * answer the server counts as wrong. The shared cases in shared/scoring-cases.json check this.
+     */
+    private const SPACE = '[\x{0009}-\x{000D}\x{0020}\x{0085}\x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]';
+
+    /**
      * @param  array<string, mixed>  $key
      */
     public function isCorrect(QuestionType $type, array $key, mixed $response): bool
@@ -48,7 +55,7 @@ class AnswerScorer
     {
         return is_string($response)
             && is_string($key['correct'] ?? null)
-            && strtoupper(trim($response)) === strtoupper($key['correct']);
+            && strtoupper(self::trimSpaces($response)) === strtoupper($key['correct']);
     }
 
     /**
@@ -81,7 +88,7 @@ class AnswerScorer
             if (! is_string($k)) {
                 return null;
             }
-            $out[] = strtoupper(trim($k));
+            $out[] = strtoupper(self::trimSpaces($k));
         }
 
         $out = array_values(array_unique($out));
@@ -129,7 +136,7 @@ class AnswerScorer
             return null;
         }
 
-        $text = str_replace([' ', "\u{2212}"], ['', '-'], trim($value));
+        $text = str_replace([' ', "\u{2212}"], ['', '-'], self::trimSpaces($value));
 
         if (preg_match('/^([+-]?\d+)\/(\d+)$/', $text, $m) === 1) {
             // Read as decimal numbers, like the app: a whole number would be cut at PHP_INT_MAX.
@@ -181,10 +188,16 @@ class AnswerScorer
 
     public static function normaliseText(string $text): string
     {
-        // Every kind of space (also a no-break space) becomes one plain space before trimming, like the app.
-        $text = trim((string) preg_replace('/\s+/u', ' ', mb_strtolower($text)));
+        // Every kind of space (also a no-break space) becomes one plain space, like the app.
+        $text = (string) preg_replace('/'.self::SPACE.'+/u', ' ', mb_strtolower(self::trimSpaces($text)));
 
         return rtrim($text, ' .,;:!?');
+    }
+
+    /** Takes every kind of space (see SPACE) off both ends. */
+    public static function trimSpaces(string $text): string
+    {
+        return (string) preg_replace('/^'.self::SPACE.'+|'.self::SPACE.'+$/u', '', $text);
     }
 
     /**
@@ -205,7 +218,7 @@ class AnswerScorer
         foreach ($pairs as $left => $right) {
             $given = $response[$left] ?? null;
 
-            if (! is_string($given) || ! is_string($right) || strtoupper(trim($given)) !== strtoupper($right)) {
+            if (! is_string($given) || ! is_string($right) || strtoupper(self::trimSpaces($given)) !== strtoupper($right)) {
                 return false;
             }
         }
@@ -227,7 +240,7 @@ class AnswerScorer
         foreach (array_values($order) as $i => $expected) {
             $given = $response[$i];
 
-            if (! is_string($given) || ! is_string($expected) || strtoupper(trim($given)) !== strtoupper($expected)) {
+            if (! is_string($given) || ! is_string($expected) || strtoupper(self::trimSpaces($given)) !== strtoupper($expected)) {
                 return false;
             }
         }
