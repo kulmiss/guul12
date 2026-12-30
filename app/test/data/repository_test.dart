@@ -373,6 +373,43 @@ void main() {
     expect(sent['finished_at'], sent['started_at'], reason: 'never before the start');
   });
 
+  test('a daily challenge uploaded after it was over still counts as practice', () async {
+    final (repo, server, _) = await makeRepository();
+    await repo.syncAll();
+    server
+      ..online = false
+      ..closedChallengeDates.add('2026-12-27');
+
+    // Played on the 27th; the phone was offline until days later.
+    await repo.saveAttempt(
+      clientUuid: '00000000-0000-4000-8000-0000000c4a11',
+      mode: 'daily_challenge',
+      chapterId: null,
+      challengeDate: '2026-12-27',
+      startedAt: DateTime.utc(2026, 12, 27, 18),
+      finishedAt: DateTime.utc(2026, 12, 27, 18, 6),
+      answers: const [
+        AttemptAnswer(
+          questionId: 2101,
+          chapterId: 21,
+          version: 1,
+          response: 'A',
+          timeMs: 4000,
+          correctLocally: true,
+        ),
+      ],
+    );
+    server.online = true;
+    await repo.uploadAttempts();
+
+    final sent = server.receivedAttempts.single;
+    expect(sent['mode'], 'mixed');
+    expect(sent.containsKey('challenge_date'), isFalse);
+    expect(sent['client_uuid'], '00000000-0000-4000-8000-0000000c4a11');
+    expect(asList(sent['answers']), hasLength(1));
+    expect(await repo.tryUploadAttempts(), isTrue, reason: 'nothing left waiting');
+  });
+
   test('bookmarks work offline and sync later', () async {
     final (repo, server, _) = await makeRepository();
     await repo.syncAll();

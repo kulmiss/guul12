@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import '../domain/exam.dart';
 import '../domain/exam_builder.dart';
+import '../domain/practice.dart';
 import '../domain/study_plan.dart';
 import '../services/device_key.dart';
 import 'api_client.dart';
@@ -488,8 +489,20 @@ class Repository {
         final json = await _authed(() => api.post('attempts', payload));
         await _keepExamDetails(uuid, json);
       } on ApiException catch (e) {
-        // A rejected attempt (e.g. finish time in the future) would block the queue forever: drop it.
+        // A rejected attempt would block the queue forever: drop it.
         if (e.isOffline || e.status >= 500 || e.status == 429) rethrow;
+        // A daily challenge that was over when it could finally be sent (the phone was offline for
+        // days): its answers still count as practice, like a second try of a challenge.
+        if (e.status == 422 &&
+            e.fields.contains('challenge_date') &&
+            payload['mode'] == PracticeMode.dailyChallenge.wire) {
+          final practice = {...payload, 'mode': PracticeMode.mixed.wire}..remove('challenge_date');
+          try {
+            await _authed(() => api.post('attempts', practice));
+          } on ApiException catch (e) {
+            if (e.isOffline || e.status >= 500 || e.status == 429) rethrow;
+          }
+        }
       }
       await db.removeAttempt(uuid);
       uploaded++;

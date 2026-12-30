@@ -367,6 +367,9 @@ class FakeServer {
     ],
   };
 
+  /// Daily challenge days the server no longer takes (older than yesterday).
+  final closedChallengeDates = <String>{};
+
   /// PATCH me answers 422 without saying which field was refused.
   bool refuseProfileUnexplained = false;
 
@@ -551,6 +554,15 @@ class FakeServer {
         });
       case ('POST', 'attempts'):
         final b = body();
+        // Like the server: a daily challenge older than yesterday is over.
+        if (closedChallengeDates.contains(b['challenge_date'])) {
+          return json({
+            'message': 'This daily challenge is over.',
+            'errors': {
+              'challenge_date': ['This daily challenge is over.'],
+            },
+          }, 422);
+        }
         final status = attemptStatus?.call(b) ?? 201;
         if (status < 300) receivedAttempts.add(b);
         return json({'attempt': attemptJson(b)}, status);
