@@ -459,7 +459,11 @@ class Repository {
       'challenge_date': ?challengeDate,
       'battle_id': ?battleId,
       'started_at': startedAt.toUtc().toIso8601String(),
-      'finished_at': finishedAt.toUtc().toIso8601String(),
+      // Never before the start (the phone clock may be put back while the practice runs): the
+      // server refuses that, and a refused attempt is dropped with all its answers.
+      'finished_at': (finishedAt.isBefore(startedAt) ? startedAt : finishedAt)
+          .toUtc()
+          .toIso8601String(),
       'answers': [for (final a in answers) a.toJson()],
     };
     await db.queueAttempt(clientUuid, payload, _clock());

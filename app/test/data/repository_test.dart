@@ -344,6 +344,35 @@ void main() {
     expect(server.profile['grade'], isNot(11));
   });
 
+  test('a practice whose phone clock went back while it ran is still sent', () async {
+    final (repo, server, _) = await makeRepository();
+    await repo.syncAll();
+    final start = DateTime.utc(2026, 12, 30, 12);
+
+    // The phone clock was hours fast and was put right (network time) during the practice.
+    await repo.saveAttempt(
+      clientUuid: '00000000-0000-4000-8000-00000000c10c',
+      mode: 'quick10',
+      chapterId: 21,
+      startedAt: start,
+      finishedAt: start.subtract(const Duration(hours: 3)),
+      answers: const [
+        AttemptAnswer(
+          questionId: 2101,
+          chapterId: 21,
+          version: 1,
+          response: 'A',
+          timeMs: 4000,
+          correctLocally: true,
+        ),
+      ],
+    );
+    await repo.uploadAttempts();
+
+    final sent = server.receivedAttempts.single;
+    expect(sent['finished_at'], sent['started_at'], reason: 'never before the start');
+  });
+
   test('bookmarks work offline and sync later', () async {
     final (repo, server, _) = await makeRepository();
     await repo.syncAll();
