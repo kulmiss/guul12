@@ -106,6 +106,14 @@ class AttemptService
         return DB::transaction(function () use ($user, $data, $questions, $minMs, $maxMs, $challenge, $battleId, $mock): Attempt {
             $startedAt = Carbon::parse($data['started_at'])->utc();
             $finishedAt = Carbon::parse($data['finished_at'])->utc();
+            // A phone whose clock runs fast (often the wrong time zone with the right time on screen)
+            // sends times in the future. Refused, the app would drop the attempt and the answers were
+            // lost; now it keeps its length and ends now, so nothing is stored in the future.
+            $now = Carbon::now()->utc();
+            if ($finishedAt->greaterThan($now)) {
+                $startedAt = $startedAt->copy()->subMilliseconds($finishedAt->getTimestampMs() - $now->getTimestampMs());
+                $finishedAt = $now;
+            }
             $attempt = Attempt::query()->create([
                 'user_id' => $user->id,
                 'client_uuid' => $data['client_uuid'],

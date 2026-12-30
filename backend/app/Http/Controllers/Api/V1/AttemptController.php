@@ -45,7 +45,8 @@ class AttemptController extends Controller
             'battle_id' => ['nullable', 'integer', 'required_if:mode,'.PracticeMode::Battle->value, 'prohibited_unless:mode,'.PracticeMode::Battle->value],
             'started_at' => ['bail', 'required', 'string', 'date'],
             // Compared by hand: Laravel's after_or_equal:started_at crashes when started_at is a number.
-            'finished_at' => ['bail', 'required', 'string', 'date', 'before_or_equal:'.now()->addMinutes(10)->toIso8601String(),
+            // A finish time in the future is allowed (a phone whose clock runs fast): see AttemptService.
+            'finished_at' => ['bail', 'required', 'string', 'date',
                 function (string $attribute, mixed $value, \Closure $fail) use ($request): void {
                     $started = $request->input('started_at');
                     if (is_string($started) && strtotime($started) !== false && is_string($value)

@@ -200,6 +200,30 @@ class AttemptTest extends TestCase
         ]))->assertCreated()->assertJsonPath('attempt.correct', 0)->assertJsonPath('attempt.total', 1);
     }
 
+    /**
+     * A phone whose clock runs fast (often: the wrong time zone with the right time on screen, so
+     * its UTC clock is hours ahead) sends finish times in the future. They were refused, and the
+     * app drops refused attempts, so all the student's answers were lost. Now the attempt keeps
+     * its length and is moved back to end now: nothing is stored in the future.
+     */
+    public function test_an_attempt_from_a_phone_with_a_fast_clock_is_kept(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-30 09:00:00', 'UTC'));
+        $question = Question::factory()->withOptions()->create();
+        $fast = now()->addHours(3);
+
+        $this->postJson('/api/v1/attempts', [
+            ...$this->payload([['question_id' => $question->id, 'version' => 1, 'response' => 'A', 'time_ms' => 4000]]),
+            'started_at' => $fast->copy()->subMinutes(7)->toIso8601String(),
+            'finished_at' => $fast->toIso8601String(),
+        ])->assertCreated();
+
+        $attempt = Attempt::query()->sole();
+        $this->assertTrue($attempt->finished_at->equalTo(now()), 'ends now, not in the future');
+        $this->assertTrue($attempt->started_at->equalTo(now()->subMinutes(7)), 'the same length');
+        Carbon::setTestNow();
+    }
+
     public function test_attempt_validation(): void
     {
         $this->postJson('/api/v1/attempts', [
@@ -208,7 +232,9 @@ class AttemptTest extends TestCase
             'started_at' => now()->toIso8601String(),
             'finished_at' => now()->addDay()->toIso8601String(),
             'answers' => [],
-        ])->assertUnprocessable()->assertJsonValidationErrors(['client_uuid', 'mode', 'finished_at', 'answers']);
+        ])->assertUnprocessable()->assertJsonValidationErrors(['client_uuid', 'mode', 'answers'])
+            // A finish time in the future is not an error (a phone with a fast clock; see the test above).
+            ->assertJsonMissingValidationErrors(['finished_at']);
 
         $this->postJson('/api/v1/attempts', $this->payload([['question_id' => 1, 'version' => 0, 'time_ms' => -1]]))
             ->assertUnprocessable()->assertJsonValidationErrors(['answers.0.version', 'answers.0.time_ms', 'answers.0.response']);
