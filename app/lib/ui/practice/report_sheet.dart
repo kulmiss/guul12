@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/code_point_limit.dart';
 import '../widgets/common.dart';
 
 /// The reasons the backend accepts (`ReportReason`).
@@ -74,6 +75,8 @@ class _ReportSheetState extends State<_ReportSheet> {
               TextField(
                 controller: _note,
                 maxLength: 500,
+                // Counted like the server, so a note with emoji is not refused (and dropped) there.
+                inputFormatters: const [CodePointLimit(500)],
                 maxLines: 3,
                 minLines: 1,
                 decoration: InputDecoration(labelText: l.reportNote),

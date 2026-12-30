@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../regions.dart';
+import '../widgets/code_point_limit.dart';
 import '../widgets/common.dart';
 
 /// Pickers shared by onboarding and "Edit study profile".
@@ -119,6 +120,8 @@ class CityField extends StatelessWidget {
   Widget build(BuildContext context) => TextField(
     controller: controller,
     maxLength: 64,
+    // Counted like the server (64 code points), so a city with emoji is not refused there.
+    inputFormatters: const [CodePointLimit(64)],
     textCapitalization: TextCapitalization.words,
     decoration: InputDecoration(
       labelText: context.l10n.onboardingCityLabel,
