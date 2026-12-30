@@ -481,6 +481,13 @@ class Repository {
     await db.applySrs(results, finishedAt);
   }
 
+  /// The field that ties an attempt of this mode to something on the server.
+  static final _attemptContext = {
+    PracticeMode.dailyChallenge.wire: 'challenge_date',
+    PracticeMode.battle.wire: 'battle_id',
+    ExamKind.fixed.wire: 'mock_id',
+  };
+
   /// Uploads attempts that were saved offline. Returns how many were uploaded.
   Future<int> uploadAttempts() async {
     var uploaded = 0;
@@ -491,12 +498,12 @@ class Repository {
       } on ApiException catch (e) {
         // A rejected attempt would block the queue forever: drop it.
         if (e.isOffline || e.status >= 500 || e.status == 429) rethrow;
-        // A daily challenge that was over when it could finally be sent (the phone was offline for
-        // days): its answers still count as practice, like a second try of a challenge.
-        if (e.status == 422 &&
-            e.fields.contains('challenge_date') &&
-            payload['mode'] == PracticeMode.dailyChallenge.wire) {
-          final practice = {...payload, 'mode': PracticeMode.mixed.wire}..remove('challenge_date');
+        // Only what the answers belonged to was refused: a daily challenge that was over when it
+        // could finally be sent (offline for days), a battle or a mock that is gone. The answers
+        // still count as practice, like a second try of a challenge.
+        final context = _attemptContext[payload['mode']];
+        if (e.status == 422 && context != null && e.fields.contains(context)) {
+          final practice = {...payload, 'mode': PracticeMode.mixed.wire}..remove(context);
           try {
             await _authed(() => api.post('attempts', practice));
           } on ApiException catch (e) {

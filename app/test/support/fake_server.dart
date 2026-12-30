@@ -367,6 +367,9 @@ class FakeServer {
     ],
   };
 
+  /// Battles that no longer exist on the server.
+  final goneBattleIds = <int>{};
+
   /// Daily challenge days the server no longer takes (older than yesterday).
   final closedChallengeDates = <String>{};
 
@@ -554,6 +557,15 @@ class FakeServer {
         });
       case ('POST', 'attempts'):
         final b = body();
+        // Like the server: a battle that is gone (the opponent deleted their account).
+        if (goneBattleIds.contains(b['battle_id'])) {
+          return json({
+            'message': 'This battle is not yours.',
+            'errors': {
+              'battle_id': ['This battle is not yours.'],
+            },
+          }, 422);
+        }
         // Like the server: a daily challenge older than yesterday is over.
         if (closedChallengeDates.contains(b['challenge_date'])) {
           return json({

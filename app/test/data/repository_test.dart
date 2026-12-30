@@ -410,6 +410,39 @@ void main() {
     expect(await repo.tryUploadAttempts(), isTrue, reason: 'nothing left waiting');
   });
 
+  test('battle answers still count as practice when the battle is gone', () async {
+    final (repo, server, _) = await makeRepository();
+    await repo.syncAll();
+    server
+      ..online = false
+      ..goneBattleIds.add(77);
+
+    await repo.saveAttempt(
+      clientUuid: '00000000-0000-4000-8000-0000000ba771',
+      mode: 'battle',
+      chapterId: null,
+      battleId: 77,
+      startedAt: DateTime.utc(2026, 12, 27, 18),
+      finishedAt: DateTime.utc(2026, 12, 27, 18, 6),
+      answers: const [
+        AttemptAnswer(
+          questionId: 2101,
+          chapterId: 21,
+          version: 1,
+          response: 'A',
+          timeMs: 4000,
+          correctLocally: true,
+        ),
+      ],
+    );
+    server.online = true;
+    await repo.uploadAttempts();
+
+    final sent = server.receivedAttempts.single;
+    expect(sent['mode'], 'mixed');
+    expect(sent.containsKey('battle_id'), isFalse);
+  });
+
   test('bookmarks work offline and sync later', () async {
     final (repo, server, _) = await makeRepository();
     await repo.syncAll();
