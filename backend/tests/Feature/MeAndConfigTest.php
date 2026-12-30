@@ -142,6 +142,44 @@ class MeAndConfigTest extends TestCase
             ->assertJsonPath('features.leaderboard', true);
     }
 
+    /**
+     * Staff type setting values as JSON in Nova. A typo (a date written another way, a number in
+     * quotes) must not reach the phones: the app cannot read it and every phone's settings would
+     * break, old app versions too. Each value goes out in the type the app expects.
+     */
+    public function test_config_sends_each_setting_in_the_type_the_app_reads(): void
+    {
+        $settings = app(Settings::class);
+        $settings->set('exam_date', '29/06/2027');
+        $settings->set('min_supported_build', '5');
+        $settings->set('recommended_build', 7.0);
+        $settings->set('free_random_exams_per_day', 'two');
+        $settings->set('premium_explain_more_per_day', ['a' => 1]);
+        $settings->set('maintenance_message', 42);
+        $settings->set('paper_max_score', true);
+        $settings->flush();
+
+        $this->getJson('/api/v1/config')->assertOk()->assertJsonPath('settings', [
+            'exam_date' => null,
+            'free_random_exams_per_day' => 1,
+            'rewarded_random_exams_per_day' => 2,
+            'premium_explain_more_per_day' => 20,
+            'min_supported_build' => 5,
+            'recommended_build' => 7,
+            'maintenance_message' => null,
+            'paper_max_score' => 100,
+        ]);
+
+        foreach (['2027-02-30' => null, '2027-6-29' => null, ' 2027-06-29' => null, '2027-06-29' => '2027-06-29'] as $typed => $sent) {
+            $settings->set('exam_date', $typed);
+            $settings->flush();
+            $this->getJson('/api/v1/config')->assertJsonPath('settings.exam_date', $sent);
+        }
+        $settings->set('maintenance_message', 'Back at 10:00.');
+        $settings->flush();
+        $this->getJson('/api/v1/config')->assertJsonPath('settings.maintenance_message', 'Back at 10:00.');
+    }
+
     public function test_premium_student_gets_no_ads(): void
     {
         $student = User::factory()->create();

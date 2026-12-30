@@ -5,7 +5,7 @@ namespace App\Nova\Resources;
 use App\Models\AppSetting as AppSettingModel;
 use App\Nova\Actions\StaffTool;
 use App\Services\Settings;
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\Rule;
 use Laravel\Nova\Actions\Action;
 use Laravel\Nova\Fields\Code;
 use Laravel\Nova\Fields\Field;
@@ -41,24 +41,12 @@ class AppSetting extends Resource
 
         return [
             ID::make(),
-            Select::make('Key')->options(array_combine($keys, $keys))->rules('required')
+            Select::make('Key')->options(array_combine($keys, $keys))->rules('required', Rule::in($keys))
                 ->creationRules('unique:app_settings,key')
                 ->updateRules('unique:app_settings,key,{{resourceId}}'),
             Code::make('Value')->json()->rules('required', 'json')
                 ->help('JSON value, e.g. 250, "2027-06-29", null, true'),
         ];
-    }
-
-    /** @param  Model  $model */
-    public static function afterSave(NovaRequest $request, $model): void
-    {
-        app(Settings::class)->flush();
-    }
-
-    /** @param  Model  $model */
-    public static function afterDelete(NovaRequest $request, $model): void
-    {
-        app(Settings::class)->flush();
     }
 
     /** @return array<int, Action> */

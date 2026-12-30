@@ -39,6 +39,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       _finished = session;
       _synced = null;
     });
+    // The app's container outlives this screen: `ref` may not be used once the student has left it.
+    final container = ProviderScope.containerOf(context, listen: false);
     final repo = ref.read(repositoryProvider);
     await repo.saveAttempt(
       clientUuid: const Uuid().v4(),
@@ -61,14 +63,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       ],
     );
     // Mistakes, reviews and chapter strength changed.
-    ref
+    container
       ..invalidate(mistakesProvider)
       ..invalidate(reviewDueCountProvider)
       ..invalidate(masteryProvider);
-    final synced = await repo.tryUploadAttempts(appVersion: ref.read(appVersionProvider));
+    final synced = await repo.tryUploadAttempts(appVersion: container.read(appVersionProvider));
     // The challenge result (and how others did) comes from the server after the upload.
-    if (_request.mode == PracticeMode.dailyChallenge) ref.invalidate(dailyChallengeProvider);
-    if (_request.mode == PracticeMode.battle) ref.invalidate(battlesProvider);
+    if (_request.mode == PracticeMode.dailyChallenge) container.invalidate(dailyChallengeProvider);
+    if (_request.mode == PracticeMode.battle) container.invalidate(battlesProvider);
     if (mounted) setState(() => _synced = synced);
   }
 

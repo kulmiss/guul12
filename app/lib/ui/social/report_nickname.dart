@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../data/api_client.dart';
+import '../widgets/code_point_limit.dart';
 import '../widgets/common.dart';
 
 /// The reasons the backend accepts (`NicknameReportReason`).
@@ -122,6 +123,8 @@ class _ReportNicknameSheetState extends State<_ReportNicknameSheet> {
               TextField(
                 controller: _note,
                 maxLength: 255,
+                // Counted like the server, so a note with emoji is not refused there.
+                inputFormatters: const [CodePointLimit(255)],
                 maxLines: 2,
                 minLines: 1,
                 decoration: InputDecoration(labelText: l.nicknameReportNote),

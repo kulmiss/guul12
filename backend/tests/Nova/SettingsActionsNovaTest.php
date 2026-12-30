@@ -4,7 +4,9 @@ namespace Tests\Nova;
 
 use App\Enums\UserRole;
 use App\Jobs\RunBackup;
+use App\Models\AppSetting;
 use App\Models\AuditLog;
+use App\Models\FeatureSwitch;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
@@ -67,5 +69,25 @@ class SettingsActionsNovaTest extends TestCase
         $this->assertIsArray($actions);
         $this->assertSame(['refresh-app-and-landing-data', 'send-test-telegram', 'send-test-email', 'run-backup-now'],
             array_values(array_filter(array_column($actions, 'uriKey'), fn (string $k): bool => in_array($k, ['refresh-app-and-landing-data', 'send-test-telegram', 'send-test-email', 'run-backup-now'], true))));
+    }
+
+    public function test_an_edit_in_nova_shows_at_once(): void
+    {
+        $admin = User::factory()->staff(UserRole::SuperAdmin)->create();
+        $setting = AppSetting::query()->create(['key' => 'exam_date', 'value' => '2027-06-01']);
+        $switch = FeatureSwitch::query()->create(['key' => 'leaderboard', 'enabled' => true]);
+        $this->getJson('/api/v1/config')->assertOk()->assertJsonPath('settings.exam_date', '2027-06-01'); // cached
+
+        $this->actingAs($admin)->putJson("/nova-api/app-settings/{$setting->id}", ['key' => 'exam_date', 'value' => '"2027-06-29"'])->assertOk();
+        $this->actingAs($admin)->putJson("/nova-api/feature-switches/{$switch->id}", ['key' => 'leaderboard', 'enabled' => false])->assertOk();
+
+        $this->app->forgetScopedInstances();
+        $this->getJson('/api/v1/config')->assertOk()
+            ->assertJsonPath('settings.exam_date', '2027-06-29')
+            ->assertJsonPath('features.leaderboard', false);
+
+        $this->actingAs($admin)->deleteJson("/nova-api/app-settings?resources[]={$setting->id}")->assertOk();
+        $this->app->forgetScopedInstances();
+        $this->getJson('/api/v1/config')->assertOk()->assertJsonPath('settings.exam_date', null);
     }
 }

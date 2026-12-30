@@ -19,10 +19,12 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
+use Tests\Support\ChecksDailyLimitLock;
 use Tests\TestCase;
 
 class RandomExamTest extends TestCase
 {
+    use ChecksDailyLimitLock;
     use RefreshDatabase;
 
     private User $student;
@@ -161,6 +163,17 @@ class RandomExamTest extends TestCase
         $this->draw()->assertCreated();
         $this->draw()->assertCreated();
         Carbon::setTestNow();
+    }
+
+    public function test_the_daily_count_and_the_new_draw_happen_under_one_lock(): void
+    {
+        $this->assertCountedAndSavedUnderOneLock('random_exam_draws', $this->student->id, fn () => $this->draw()->assertCreated());
+    }
+
+    public function test_the_daily_video_count_and_the_new_unlock_happen_under_one_lock(): void
+    {
+        $this->assertCountedAndSavedUnderOneLock('ad_rewards', $this->student->id,
+            fn () => $this->postJson('/api/v1/rewards', ['kind' => 'random_exam'])->assertCreated());
     }
 
     public function test_a_rewarded_video_unlocks_one_more_random_mock_up_to_two_a_day(): void

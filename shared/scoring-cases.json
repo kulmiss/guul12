@@ -1,0 +1,1006 @@
+{
+ "about": "Answers the app and the server must mark the same way (both test suites read this file). Every kind of space counts as a space.",
+ "cases": [
+  {
+   "why": "number with a no-break space before it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "\u00a02.5",
+   "correct": true
+  },
+  {
+   "why": "decimal comma with a no-break space after it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "2,5\u00a0",
+   "correct": true
+  },
+  {
+   "why": "fraction with no-break spaces after it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "5/2\u00a0\u00a0",
+   "correct": true
+  },
+  {
+   "why": "a no-break space inside a number is not allowed",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "2\u00a0.5",
+   "correct": false
+  },
+  {
+   "why": "text with no-break spaces around and inside",
+   "type": "fill_in",
+   "key": {
+    "accepted": [
+     "Addis Ababa"
+    ]
+   },
+   "response": "\u00a0addis\u00a0ababa.\u00a0",
+   "correct": true
+  },
+  {
+   "why": "text with a no-break space before the punctuation",
+   "type": "fill_in",
+   "key": {
+    "accepted": [
+     "Paris"
+    ]
+   },
+   "response": "Paris\u00a0?",
+   "correct": true
+  },
+  {
+   "why": "choice key with a no-break space",
+   "type": "single_choice",
+   "key": {
+    "correct": "A"
+   },
+   "response": "\u00a0a",
+   "correct": true
+  },
+  {
+   "why": "answer keys with a no-break space",
+   "type": "multiple_answers",
+   "key": {
+    "correct": [
+     "A",
+     "C"
+    ]
+   },
+   "response": [
+    "c\u00a0",
+    "A"
+   ],
+   "correct": true
+  },
+  {
+   "why": "ordering key with a no-break space",
+   "type": "ordering",
+   "key": {
+    "order": [
+     "B",
+     "A"
+    ]
+   },
+   "response": [
+    "B",
+    "\u00a0A"
+   ],
+   "correct": true
+  },
+  {
+   "why": "matching key with a no-break space",
+   "type": "matching",
+   "key": {
+    "pairs": {
+     "L1": "R2",
+     "L2": "R1"
+    }
+   },
+   "response": {
+    "L1": "R2\u00a0",
+    "L2": "r1"
+   },
+   "correct": true
+  },
+  {
+   "why": "number with a thin space before it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "\u20092.5",
+   "correct": true
+  },
+  {
+   "why": "decimal comma with a thin space after it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "2,5\u2009",
+   "correct": true
+  },
+  {
+   "why": "fraction with thin spaces after it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "5/2\u2009\u2009",
+   "correct": true
+  },
+  {
+   "why": "a thin space inside a number is not allowed",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "2\u2009.5",
+   "correct": false
+  },
+  {
+   "why": "text with thin spaces around and inside",
+   "type": "fill_in",
+   "key": {
+    "accepted": [
+     "Addis Ababa"
+    ]
+   },
+   "response": "\u2009addis\u2009ababa.\u2009",
+   "correct": true
+  },
+  {
+   "why": "text with a thin space before the punctuation",
+   "type": "fill_in",
+   "key": {
+    "accepted": [
+     "Paris"
+    ]
+   },
+   "response": "Paris\u2009?",
+   "correct": true
+  },
+  {
+   "why": "choice key with a thin space",
+   "type": "single_choice",
+   "key": {
+    "correct": "A"
+   },
+   "response": "\u2009a",
+   "correct": true
+  },
+  {
+   "why": "answer keys with a thin space",
+   "type": "multiple_answers",
+   "key": {
+    "correct": [
+     "A",
+     "C"
+    ]
+   },
+   "response": [
+    "c\u2009",
+    "A"
+   ],
+   "correct": true
+  },
+  {
+   "why": "ordering key with a thin space",
+   "type": "ordering",
+   "key": {
+    "order": [
+     "B",
+     "A"
+    ]
+   },
+   "response": [
+    "B",
+    "\u2009A"
+   ],
+   "correct": true
+  },
+  {
+   "why": "matching key with a thin space",
+   "type": "matching",
+   "key": {
+    "pairs": {
+     "L1": "R2",
+     "L2": "R1"
+    }
+   },
+   "response": {
+    "L1": "R2\u2009",
+    "L2": "r1"
+   },
+   "correct": true
+  },
+  {
+   "why": "number with a narrow no-break space before it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "\u202f2.5",
+   "correct": true
+  },
+  {
+   "why": "decimal comma with a narrow no-break space after it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "2,5\u202f",
+   "correct": true
+  },
+  {
+   "why": "fraction with narrow no-break spaces after it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "5/2\u202f\u202f",
+   "correct": true
+  },
+  {
+   "why": "a narrow no-break space inside a number is not allowed",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "2\u202f.5",
+   "correct": false
+  },
+  {
+   "why": "text with narrow no-break spaces around and inside",
+   "type": "fill_in",
+   "key": {
+    "accepted": [
+     "Addis Ababa"
+    ]
+   },
+   "response": "\u202faddis\u202fababa.\u202f",
+   "correct": true
+  },
+  {
+   "why": "text with a narrow no-break space before the punctuation",
+   "type": "fill_in",
+   "key": {
+    "accepted": [
+     "Paris"
+    ]
+   },
+   "response": "Paris\u202f?",
+   "correct": true
+  },
+  {
+   "why": "choice key with a narrow no-break space",
+   "type": "single_choice",
+   "key": {
+    "correct": "A"
+   },
+   "response": "\u202fa",
+   "correct": true
+  },
+  {
+   "why": "answer keys with a narrow no-break space",
+   "type": "multiple_answers",
+   "key": {
+    "correct": [
+     "A",
+     "C"
+    ]
+   },
+   "response": [
+    "c\u202f",
+    "A"
+   ],
+   "correct": true
+  },
+  {
+   "why": "ordering key with a narrow no-break space",
+   "type": "ordering",
+   "key": {
+    "order": [
+     "B",
+     "A"
+    ]
+   },
+   "response": [
+    "B",
+    "\u202fA"
+   ],
+   "correct": true
+  },
+  {
+   "why": "matching key with a narrow no-break space",
+   "type": "matching",
+   "key": {
+    "pairs": {
+     "L1": "R2",
+     "L2": "R1"
+    }
+   },
+   "response": {
+    "L1": "R2\u202f",
+    "L2": "r1"
+   },
+   "correct": true
+  },
+  {
+   "why": "number with a ideographic space before it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "\u30002.5",
+   "correct": true
+  },
+  {
+   "why": "decimal comma with a ideographic space after it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "2,5\u3000",
+   "correct": true
+  },
+  {
+   "why": "fraction with ideographic spaces after it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "5/2\u3000\u3000",
+   "correct": true
+  },
+  {
+   "why": "a ideographic space inside a number is not allowed",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "2\u3000.5",
+   "correct": false
+  },
+  {
+   "why": "text with ideographic spaces around and inside",
+   "type": "fill_in",
+   "key": {
+    "accepted": [
+     "Addis Ababa"
+    ]
+   },
+   "response": "\u3000addis\u3000ababa.\u3000",
+   "correct": true
+  },
+  {
+   "why": "text with a ideographic space before the punctuation",
+   "type": "fill_in",
+   "key": {
+    "accepted": [
+     "Paris"
+    ]
+   },
+   "response": "Paris\u3000?",
+   "correct": true
+  },
+  {
+   "why": "choice key with a ideographic space",
+   "type": "single_choice",
+   "key": {
+    "correct": "A"
+   },
+   "response": "\u3000a",
+   "correct": true
+  },
+  {
+   "why": "answer keys with a ideographic space",
+   "type": "multiple_answers",
+   "key": {
+    "correct": [
+     "A",
+     "C"
+    ]
+   },
+   "response": [
+    "c\u3000",
+    "A"
+   ],
+   "correct": true
+  },
+  {
+   "why": "ordering key with a ideographic space",
+   "type": "ordering",
+   "key": {
+    "order": [
+     "B",
+     "A"
+    ]
+   },
+   "response": [
+    "B",
+    "\u3000A"
+   ],
+   "correct": true
+  },
+  {
+   "why": "matching key with a ideographic space",
+   "type": "matching",
+   "key": {
+    "pairs": {
+     "L1": "R2",
+     "L2": "R1"
+    }
+   },
+   "response": {
+    "L1": "R2\u3000",
+    "L2": "r1"
+   },
+   "correct": true
+  },
+  {
+   "why": "number with a tab before it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "\t2.5",
+   "correct": true
+  },
+  {
+   "why": "decimal comma with a tab after it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "2,5\t",
+   "correct": true
+  },
+  {
+   "why": "fraction with tabs after it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "5/2\t\t",
+   "correct": true
+  },
+  {
+   "why": "a tab inside a number is not allowed",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "2\t.5",
+   "correct": false
+  },
+  {
+   "why": "text with tabs around and inside",
+   "type": "fill_in",
+   "key": {
+    "accepted": [
+     "Addis Ababa"
+    ]
+   },
+   "response": "\taddis\tababa.\t",
+   "correct": true
+  },
+  {
+   "why": "text with a tab before the punctuation",
+   "type": "fill_in",
+   "key": {
+    "accepted": [
+     "Paris"
+    ]
+   },
+   "response": "Paris\t?",
+   "correct": true
+  },
+  {
+   "why": "choice key with a tab",
+   "type": "single_choice",
+   "key": {
+    "correct": "A"
+   },
+   "response": "\ta",
+   "correct": true
+  },
+  {
+   "why": "answer keys with a tab",
+   "type": "multiple_answers",
+   "key": {
+    "correct": [
+     "A",
+     "C"
+    ]
+   },
+   "response": [
+    "c\t",
+    "A"
+   ],
+   "correct": true
+  },
+  {
+   "why": "ordering key with a tab",
+   "type": "ordering",
+   "key": {
+    "order": [
+     "B",
+     "A"
+    ]
+   },
+   "response": [
+    "B",
+    "\tA"
+   ],
+   "correct": true
+  },
+  {
+   "why": "matching key with a tab",
+   "type": "matching",
+   "key": {
+    "pairs": {
+     "L1": "R2",
+     "L2": "R1"
+    }
+   },
+   "response": {
+    "L1": "R2\t",
+    "L2": "r1"
+   },
+   "correct": true
+  },
+  {
+   "why": "number with a zero-width no-break space before it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "\ufeff2.5",
+   "correct": true
+  },
+  {
+   "why": "decimal comma with a zero-width no-break space after it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "2,5\ufeff",
+   "correct": true
+  },
+  {
+   "why": "fraction with zero-width no-break spaces after it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "5/2\ufeff\ufeff",
+   "correct": true
+  },
+  {
+   "why": "a zero-width no-break space inside a number is not allowed",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "2\ufeff.5",
+   "correct": false
+  },
+  {
+   "why": "text with zero-width no-break spaces around and inside",
+   "type": "fill_in",
+   "key": {
+    "accepted": [
+     "Addis Ababa"
+    ]
+   },
+   "response": "\ufeffaddis\ufeffababa.\ufeff",
+   "correct": true
+  },
+  {
+   "why": "text with a zero-width no-break space before the punctuation",
+   "type": "fill_in",
+   "key": {
+    "accepted": [
+     "Paris"
+    ]
+   },
+   "response": "Paris\ufeff?",
+   "correct": true
+  },
+  {
+   "why": "choice key with a zero-width no-break space",
+   "type": "single_choice",
+   "key": {
+    "correct": "A"
+   },
+   "response": "\ufeffa",
+   "correct": true
+  },
+  {
+   "why": "answer keys with a zero-width no-break space",
+   "type": "multiple_answers",
+   "key": {
+    "correct": [
+     "A",
+     "C"
+    ]
+   },
+   "response": [
+    "c\ufeff",
+    "A"
+   ],
+   "correct": true
+  },
+  {
+   "why": "ordering key with a zero-width no-break space",
+   "type": "ordering",
+   "key": {
+    "order": [
+     "B",
+     "A"
+    ]
+   },
+   "response": [
+    "B",
+    "\ufeffA"
+   ],
+   "correct": true
+  },
+  {
+   "why": "matching key with a zero-width no-break space",
+   "type": "matching",
+   "key": {
+    "pairs": {
+     "L1": "R2",
+     "L2": "R1"
+    }
+   },
+   "response": {
+    "L1": "R2\ufeff",
+    "L2": "r1"
+   },
+   "correct": true
+  },
+  {
+   "why": "number with a next line before it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "\u00852.5",
+   "correct": true
+  },
+  {
+   "why": "decimal comma with a next line after it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "2,5\u0085",
+   "correct": true
+  },
+  {
+   "why": "fraction with next lines after it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "5/2\u0085\u0085",
+   "correct": true
+  },
+  {
+   "why": "a next line inside a number is not allowed",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "2\u0085.5",
+   "correct": false
+  },
+  {
+   "why": "text with next lines around and inside",
+   "type": "fill_in",
+   "key": {
+    "accepted": [
+     "Addis Ababa"
+    ]
+   },
+   "response": "\u0085addis\u0085ababa.\u0085",
+   "correct": true
+  },
+  {
+   "why": "text with a next line before the punctuation",
+   "type": "fill_in",
+   "key": {
+    "accepted": [
+     "Paris"
+    ]
+   },
+   "response": "Paris\u0085?",
+   "correct": true
+  },
+  {
+   "why": "choice key with a next line",
+   "type": "single_choice",
+   "key": {
+    "correct": "A"
+   },
+   "response": "\u0085a",
+   "correct": true
+  },
+  {
+   "why": "answer keys with a next line",
+   "type": "multiple_answers",
+   "key": {
+    "correct": [
+     "A",
+     "C"
+    ]
+   },
+   "response": [
+    "c\u0085",
+    "A"
+   ],
+   "correct": true
+  },
+  {
+   "why": "ordering key with a next line",
+   "type": "ordering",
+   "key": {
+    "order": [
+     "B",
+     "A"
+    ]
+   },
+   "response": [
+    "B",
+    "\u0085A"
+   ],
+   "correct": true
+  },
+  {
+   "why": "matching key with a next line",
+   "type": "matching",
+   "key": {
+    "pairs": {
+     "L1": "R2",
+     "L2": "R1"
+    }
+   },
+   "response": {
+    "L1": "R2\u0085",
+    "L2": "r1"
+   },
+   "correct": true
+  },
+  {
+   "why": "number with a line separator before it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "\u20282.5",
+   "correct": true
+  },
+  {
+   "why": "decimal comma with a line separator after it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "2,5\u2028",
+   "correct": true
+  },
+  {
+   "why": "fraction with line separators after it",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "5/2\u2028\u2028",
+   "correct": true
+  },
+  {
+   "why": "a line separator inside a number is not allowed",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "2\u2028.5",
+   "correct": false
+  },
+  {
+   "why": "text with line separators around and inside",
+   "type": "fill_in",
+   "key": {
+    "accepted": [
+     "Addis Ababa"
+    ]
+   },
+   "response": "\u2028addis\u2028ababa.\u2028",
+   "correct": true
+  },
+  {
+   "why": "text with a line separator before the punctuation",
+   "type": "fill_in",
+   "key": {
+    "accepted": [
+     "Paris"
+    ]
+   },
+   "response": "Paris\u2028?",
+   "correct": true
+  },
+  {
+   "why": "choice key with a line separator",
+   "type": "single_choice",
+   "key": {
+    "correct": "A"
+   },
+   "response": "\u2028a",
+   "correct": true
+  },
+  {
+   "why": "answer keys with a line separator",
+   "type": "multiple_answers",
+   "key": {
+    "correct": [
+     "A",
+     "C"
+    ]
+   },
+   "response": [
+    "c\u2028",
+    "A"
+   ],
+   "correct": true
+  },
+  {
+   "why": "ordering key with a line separator",
+   "type": "ordering",
+   "key": {
+    "order": [
+     "B",
+     "A"
+    ]
+   },
+   "response": [
+    "B",
+    "\u2028A"
+   ],
+   "correct": true
+  },
+  {
+   "why": "matching key with a line separator",
+   "type": "matching",
+   "key": {
+    "pairs": {
+     "L1": "R2",
+     "L2": "R1"
+    }
+   },
+   "response": {
+    "L1": "R2\u2028",
+    "L2": "r1"
+   },
+   "correct": true
+  },
+  {
+   "why": "a minus sign (U+2212) is a minus",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "\u22122.5",
+   "correct": false
+  },
+  {
+   "why": "a minus sign (U+2212) is a minus",
+   "type": "numeric",
+   "key": {
+    "value": -2.5,
+    "tolerance": 0
+   },
+   "response": "\u22122.5",
+   "correct": true
+  },
+  {
+   "why": "plain spaces inside a number are ignored",
+   "type": "numeric",
+   "key": {
+    "value": 1000,
+    "tolerance": 0
+   },
+   "response": "1 000",
+   "correct": true
+  },
+  {
+   "why": "a zero-width space is not a space",
+   "type": "numeric",
+   "key": {
+    "value": 2.5,
+    "tolerance": 0
+   },
+   "response": "2.5\u200b",
+   "correct": false
+  },
+  {
+   "why": "a zero-width space is not a space",
+   "type": "fill_in",
+   "key": {
+    "accepted": [
+     "Paris"
+    ]
+   },
+   "response": "Pa\u200bris",
+   "correct": false
+  },
+  {
+   "why": "only spaces is no answer",
+   "type": "fill_in",
+   "key": {
+    "accepted": [
+     "Paris"
+    ]
+   },
+   "response": "   ",
+   "correct": false
+  },
+  {
+   "why": "only spaces is no answer",
+   "type": "fill_in",
+   "key": {
+    "accepted": [
+     "Paris"
+    ]
+   },
+   "response": "\u00a0\u3000",
+   "correct": false
+  }
+ ]
+}

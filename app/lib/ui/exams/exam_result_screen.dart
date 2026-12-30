@@ -32,11 +32,11 @@ class _ExamResultScreenState extends ConsumerState<ExamResultScreen> {
 
   Future<void> _refresh() async {
     setState(() => _refreshing = true);
+    // Read before the wait: `ref` may not be used once the student has left this screen.
+    final repo = ref.read(repositoryProvider);
     try {
-      await ref
-          .read(repositoryProvider)
-          .tryUploadAttempts(appVersion: ref.read(appVersionProvider));
-      await ref.read(repositoryProvider).refreshExamResult(widget.clientUuid);
+      await repo.tryUploadAttempts(appVersion: ref.read(appVersionProvider));
+      await repo.refreshExamResult(widget.clientUuid);
     } on ApiException {
       // Offline: the saved result stays.
     } finally {

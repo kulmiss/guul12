@@ -10,7 +10,13 @@ import 'token_store.dart';
 
 /// Thrown for any API problem. [isOffline] is true when the phone could not reach the server.
 class ApiException implements Exception {
-  const ApiException({required this.status, this.code, this.message, this.isOffline = false});
+  const ApiException({
+    required this.status,
+    this.code,
+    this.message,
+    this.isOffline = false,
+    this.fields = const {},
+  });
 
   const ApiException.offline() : this(status: 0, isOffline: true);
 
@@ -18,6 +24,9 @@ class ApiException implements Exception {
   final String? code;
   final String? message;
   final bool isOffline;
+
+  /// The fields the server refused (a 422 answer names them), else empty.
+  final Set<String> fields;
 
   bool get isUnauthorized => status == 401;
 
@@ -105,6 +114,9 @@ class ApiClient {
       status: response.statusCode,
       code: json['code'] is String ? json['code']! as String : null,
       message: json['message'] is String ? json['message']! as String : null,
+      fields: json['errors'] is Map
+          ? (json['errors']! as Map).keys.whereType<String>().toSet()
+          : const {},
     );
   }
 

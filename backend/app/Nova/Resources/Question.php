@@ -14,6 +14,7 @@ use App\Nova\Filters\FilterSets;
 use App\Nova\Lenses;
 use App\Support\QuestionPreview;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Laravel\Nova\Actions\Action;
 use Laravel\Nova\Fields\Badge;
 use Laravel\Nova\Fields\BelongsTo;
@@ -96,12 +97,12 @@ class Question extends Resource
             ID::make()->sortable(),
             BelongsTo::make('Chapter', 'chapter', Chapter::class)->sortable()->searchable(),
             BelongsTo::make('Passage', 'passage', Passage::class)->nullable()->hideFromIndex(),
-            Select::make('Type')->options($types)->rules('required')->displayUsingLabels()
+            Select::make('Type')->options($types)->rules('required', Rule::in(array_keys($types)))->displayUsingLabels()
                 ->resolveUsing(fn ($value) => $value instanceof QuestionType ? $value->value : $value),
             Textarea::make('Question', 'stem')->rules('required')->alwaysShow()
                 ->help('Maths between $…$ (in the line) or $$…$$ (on its own line). A real dollar sign: \\$.'),
             Text::make('Question', fn (QuestionModel $q): string => self::short($q->stem))->onlyOnIndex(),
-            Text::make('Image / diagram path', 'media_path')->nullable()->hideFromIndex()
+            Text::make('Image / diagram path', 'media_path')->nullable()->rules('nullable', 'max:255')->hideFromIndex()
                 ->help('A file in storage/app/public, for example diagrams/physics/lens-1.svg. Empty = no picture.'),
             Number::make('Difficulty')->rules('required', 'integer', 'between:1,5')->sortable()
                 ->help('1 = very easy … 5 = very hard. Used to mix practice sets.'),
@@ -113,7 +114,7 @@ class Question extends Resource
             Code::make('Answer key', 'answer_key')->json()->rules('required', 'json')
                 ->help('e.g. {"correct":"B"} · {"correct":["A","C"]} · {"value":2.5,"tolerance":0.01,"unit":"s"} · {"accepted":["ion"]} · {"pairs":{"L1":"R2"}} · {"order":["C","A","B"]}'),
             Textarea::make('Explanation')->rules('required')->alwaysShow(),
-            Text::make('Source')->nullable()->hideFromIndex()
+            Text::make('Source')->nullable()->rules('nullable', 'max:191')->hideFromIndex()
                 ->help('Where the question comes from (written for Guul 12, past paper year, …).'),
             Number::make('Version')->exceptOnForms()->hideFromIndex()
                 ->help('Goes up when students would see a change; old answers stay with their version.'),

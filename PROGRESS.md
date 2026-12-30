@@ -1,11 +1,11 @@
 # PROGRESS
 
-📍 Docker for the secondary PC · tested in Docker (389 + 100 tests), PR open → next: owner installs Docker Desktop + Flutter in WSL
+📍 Deep bug hunt 4 · 28 bugs fixed, report written, PR #28 (includes PR #26 and PR #27) → next: owner review and merge
+📊 This job: ▓▓▓▓▓▓▓▓▓░ 90% done · 10% left (final checks)
+📊 Whole project: ▓▓▓▓▓▓▓▓▓▓ 100% of the build done · launch waits on owner tasks
 
 CI: unchanged while the repo is public (free). Decide again when going private (QUESTIONS #75).
-📊 This job: ▓▓▓▓▓▓▓▓▓▓ 100% done · 0% left
-📊 Whole project: ▓▓▓▓▓▓▓▓▓▓ 100% of the build done · launch waits on owner tasks
-⚠️ Waiting for: owner merge of the grade-placeholders PR; Somali Region Grade 8 exam subject list; teacher check of docs/teacher-check-sample.csv (269 rows); phone test (claude/real-phone-test.md); repo private before the solved files go into git; exam_date in Nova; Play account, upload key, AdMob IDs, Google sign-in IDs, Nova licence on the server
+⚠️ Waiting for: owner merge of PR #28 (it contains PR #26 and PR #27), then `composer install`; a Nova test run on the owner's PC (`php artisan test --testsuite=Nova`); decisions from bug hunt 4: sign-up limit per internet address, duplicate receipt numbers typed at the same moment, quality gate counting skipped/too-fast answers; older decisions: revoking an older Premium grant leaves a gap, backups of uploaded files (decide later); Somali Region Grade 8 exam subject list; teacher check of docs/teacher-check-sample.csv (269 rows); phone test (claude/real-phone-test.md); cPanel domain fix (certificate does not match guul12.kulmiss.com yet); repo private before the solved files go into git; exam_date in Nova; Play account, upload key, AdMob IDs, Google sign-in IDs, Nova licence on the server
 
 | Phase | Weight | Status |
 |---|---|---|
@@ -28,6 +28,7 @@ CI: unchanged while the repo is public (free). Decide again when going private (
 | Review PDFs imported with `content:import-textbook` (DECISIONS #85) | — | ✅ merged (PR #21) |
 | Subjects check + grade placeholders 9–12 (DECISIONS #86) | — | ✅ merged (PR #22) |
 | Docker for the secondary PC (DECISIONS #87) | — | ✅ code done — PR open |
+| Deep bug hunt 4 (overnight + morning) | — | ✅ 28 bugs fixed — PR #28 (contains #26, #27), CI green |
 
 ## App polish 2 steps (PR #12, QUESTIONS #76)
 

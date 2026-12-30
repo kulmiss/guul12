@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\User;
 use App\Services\StudentIdGenerator;
 use Illuminate\Contracts\Database\Eloquent\Builder;
+use Illuminate\Validation\Rule;
 use Laravel\Nova\Fields\Field;
 use Laravel\Nova\Fields\ID;
 use Laravel\Nova\Fields\Password;
@@ -69,7 +70,7 @@ class Staff extends Resource
                 UserRole::SuperAdmin->value => 'Super admin',
                 UserRole::PaymentsHelper->value => 'Payments helper',
                 UserRole::ContentChecker->value => 'Content checker',
-            ])->rules('required')->displayUsingLabels()
+            ])->rules('required', Rule::in([UserRole::SuperAdmin->value, UserRole::PaymentsHelper->value, UserRole::ContentChecker->value]))->displayUsingLabels()
                 ->resolveUsing(fn ($value) => $value instanceof UserRole ? $value->value : $value),
             Password::make('Password')->onlyOnForms()
                 ->creationRules('required', 'min:12')

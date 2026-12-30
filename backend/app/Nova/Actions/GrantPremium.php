@@ -6,6 +6,7 @@ use App\Enums\PremiumPlan;
 use App\Models\User;
 use App\Services\PremiumService;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 use Laravel\Nova\Actions\Action;
 use Laravel\Nova\Actions\ActionResponse;
 use Laravel\Nova\Fields\ActionFields;
@@ -51,7 +52,8 @@ class GrantPremium extends Action
             Select::make('Plan')->options([
                 PremiumPlan::Term->value => 'Term',
                 PremiumPlan::Year->value => 'Year',
-            ])->rules('required'),
+                // Nova does not check a Select value against its options.
+            ])->rules('required', Rule::in([PremiumPlan::Term->value, PremiumPlan::Year->value])),
             Text::make('Payment reference', 'payment_ref')->rules('required', 'max:128'),
             Textarea::make('Note')->rules('nullable', 'max:255'),
         ];

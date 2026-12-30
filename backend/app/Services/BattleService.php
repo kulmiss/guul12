@@ -130,16 +130,69 @@ class BattleService
     }
 
     /**
-     * What one player sees about a battle.
+     * The same as result() for both players of many battles, in two queries (for the battle list).
      *
+     * @param  Collection<int, Battle>  $battles
+     * @return array<int, array<int, array{correct: int, total: int, time_ms: int}>> battle id → user id → result
+     */
+    public function results(Collection $battles): array
+    {
+        $players = [];
+        foreach ($battles as $battle) {
+            $players[$battle->id] = array_filter([$battle->creator_id, $battle->opponent_id]);
+        }
+        $first = [];
+        $attempts = Attempt::query()
+            ->whereIn('battle_id', array_keys($players))
+            ->where('mode', PracticeMode::Battle->value)
+            ->where('total', '>', 0)
+            ->orderBy('id')
+            ->get(['id', 'battle_id', 'user_id', 'correct', 'total']);
+        foreach ($attempts as $attempt) {
+            $battleId = (int) $attempt->battle_id;
+            // Each player's first try counts; anyone else's attempt is ignored.
+            if (in_array($attempt->user_id, $players[$battleId] ?? [], true) && ! isset($first[$battleId][$attempt->user_id])) {
+                $first[$battleId][$attempt->user_id] = $attempt;
+            }
+        }
+        $attemptIds = [];
+        foreach ($first as $byUser) {
+            foreach ($byUser as $attempt) {
+                $attemptIds[] = $attempt->id;
+            }
+        }
+        $times = $attemptIds === [] ? collect() : DB::table('attempt_answers')
+            ->whereIn('attempt_id', $attemptIds)
+            ->groupBy('attempt_id')
+            ->selectRaw('attempt_id, SUM(time_ms) AS time_ms')
+            ->pluck('time_ms', 'attempt_id');
+
+        $out = [];
+        foreach ($first as $battleId => $byUser) {
+            foreach ($byUser as $userId => $attempt) {
+                $out[$battleId][$userId] = ['correct' => $attempt->correct, 'total' => $attempt->total, 'time_ms' => (int) ($times[$attempt->id] ?? 0)];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * What one player sees about a battle. [$results] comes from results() when a list is shown.
+     *
+     * @param  array<int, array<int, array{correct: int, total: int, time_ms: int}>>|null  $results
      * @return array<string, mixed>
      */
-    public function present(Battle $battle, User $me): array
+    public function present(Battle $battle, User $me, ?array $results = null): array
     {
         $isCreator = $battle->creator_id === $me->id;
         $other = $isCreator ? $battle->opponent : $battle->creator;
-        $mine = $this->result($battle, $me->id);
-        $theirs = $other === null ? null : $this->result($battle, $other->id);
+        $mine = $results === null ? $this->result($battle, $me->id) : ($results[$battle->id][$me->id] ?? null);
+        $theirs = match (true) {
+            $other === null => null,
+            $results === null => $this->result($battle, $other->id),
+            default => $results[$battle->id][$other->id] ?? null,
+        };
 
         return [
             'id' => $battle->id,

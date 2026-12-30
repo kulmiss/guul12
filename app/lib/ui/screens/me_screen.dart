@@ -50,12 +50,14 @@ class _MeScreenState extends ConsumerState<MeScreen> {
     );
     if (sure != true || !mounted) return;
     setState(() => _deleting = true);
+    // The app's container outlives this screen: `ref` may not be used once the student has left it.
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       await ref.read(repositoryProvider).deleteAccount();
       messenger.showSnackBar(SnackBar(content: Text(l.meDeleteDone)));
       // Empty phone data: the profile is no longer onboarded, so the app goes back to Welcome.
-      ref.read(syncGenerationProvider.notifier).bump();
-      await ref.read(profileProvider.notifier).reload();
+      container.read(syncGenerationProvider.notifier).bump();
+      await container.read(profileProvider.notifier).reload();
     } on ApiException catch (e) {
       messenger.showSnackBar(
         SnackBar(content: Text(e.isOffline ? l.meDeleteOffline : l.commonError)),
@@ -74,12 +76,14 @@ class _MeScreenState extends ConsumerState<MeScreen> {
       return;
     }
     setState(() => _signingIn = true);
+    // The app's container outlives this screen: `ref` may not be used once the student has left it.
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       final token = await google.idToken();
       if (token == null) return; // cancelled
-      await ref.read(repositoryProvider).signInWithGoogle(token);
-      await ref.read(profileProvider.notifier).reload();
-      ref.read(syncGenerationProvider.notifier).bump();
+      await container.read(repositoryProvider).signInWithGoogle(token);
+      await container.read(profileProvider.notifier).reload();
+      container.read(syncGenerationProvider.notifier).bump();
     } on ApiException catch (e) {
       messenger.showSnackBar(
         SnackBar(

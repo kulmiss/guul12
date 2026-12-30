@@ -169,6 +169,33 @@ class BrandingTest extends TestCase
         $this->branding->storeLogo(UploadedFile::fake()->image('x.png', 10, 10), 'sideways');
     }
 
+    /**
+     * Bug hunt 2: a small file can say it is a huge picture. It was decoded in full first (here about
+     * 100 MB of memory; at 20,000 px about 1.6 GB, which stops the request). Now the size is checked
+     * before decoding.
+     */
+    public function test_a_picture_with_too_many_pixels_is_refused_before_it_is_decoded(): void
+    {
+        Storage::fake('public');
+        // A real, valid 5,000 x 5,000 black-and-white PNG: about 3 KB as a file.
+        $side = 5000;
+        $chunk = fn (string $type, string $data): string => pack('N', strlen($data)).$type.$data.pack('N', crc32($type.$data));
+        $png = "\x89PNG\r\n\x1a\n"
+            .$chunk('IHDR', pack('NNCCCCC', $side, $side, 1, 0, 0, 0, 0))
+            .$chunk('IDAT', (string) gzcompress(str_repeat("\0".str_repeat("\0", intdiv($side + 7, 8)), $side), 9))
+            .$chunk('IEND', '');
+        $this->assertLessThan(2048 * 1024, strlen($png));
+        $this->assertSame([$side, $side], array_slice((array) getimagesizefromstring($png), 0, 2));
+
+        try {
+            $this->branding->storeLogo(UploadedFile::fake()->createWithContent('logo.png', $png), 'light');
+            $this->fail('a picture with 25 million pixels was decoded');
+        } catch (BrandingInvalid $e) {
+            $this->assertSame(['The logo picture is too large (at most 4,000 × 4,000 pixels).'], $e->problems);
+        }
+        Storage::disk('public')->assertDirectoryEmpty('branding');
+    }
+
     public function test_the_app_gets_the_branding_in_the_config_and_changes_show_at_once(): void
     {
         $token = User::factory()->create()->createToken('app')->plainTextToken;

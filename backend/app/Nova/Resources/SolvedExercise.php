@@ -4,6 +4,7 @@ namespace App\Nova\Resources;
 
 use App\Enums\QuestionStatus;
 use App\Models\SolvedExercise as SolvedExerciseModel;
+use Illuminate\Validation\Rule;
 use Laravel\Nova\Fields\BelongsTo;
 use Laravel\Nova\Fields\Code;
 use Laravel\Nova\Fields\Field;
@@ -43,9 +44,9 @@ class SolvedExercise extends Resource
             Textarea::make('Problem')->rules('required')->alwaysShow(),
             Code::make('Steps')->json()->rules('required', 'json')->help('["Step 1 …", "Step 2 …"]'),
             Textarea::make('Final answer', 'final_answer')->rules('required'),
-            Select::make('Status')->options(StatusOptions::all())->rules('required')->displayUsingLabels()
+            Select::make('Status')->options(StatusOptions::all())->rules('required', Rule::in(array_keys(StatusOptions::all())))->displayUsingLabels()
                 ->resolveUsing(fn ($value) => $value instanceof QuestionStatus ? $value->value : $value),
-            Text::make('Source')->nullable()->hideFromIndex(),
+            Text::make('Source')->nullable()->rules('nullable', 'max:191')->hideFromIndex(),
         ];
     }
 }

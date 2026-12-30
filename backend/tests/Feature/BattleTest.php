@@ -10,12 +10,15 @@ use App\Services\BattleService;
 use App\Services\FeatureSwitches;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use Tests\Support\ChecksDailyLimitLock;
 use Tests\TestCase;
 
 class BattleTest extends TestCase
 {
+    use ChecksDailyLimitLock;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -111,6 +114,43 @@ class BattleTest extends TestCase
         $this->getJson("/api/v1/battles/{$id}")->assertJsonPath('battle.status', 'lost');
     }
 
+    /** Bug hunt 3: the list read each battle's two results one by one (about 3.5 queries per battle, up to 30). */
+    public function test_the_battle_list_does_not_need_more_queries_for_more_battles(): void
+    {
+        $ayan = $this->student('Ayan');
+        $abdi = $this->student('Abdi');
+        $ids = array_values(array_map('intval', Question::query()->orderBy('id')->limit(10)->pluck('id')->all()));
+        $make = function (int $n) use ($ayan, $abdi, $ids): void {
+            for ($i = 0; $i < $n; $i++) {
+                $battle = Battle::query()->create([
+                    'code' => Str::upper(Str::random(6)), 'key' => 'g12-natural', 'subject_id' => null, 'is_random' => false,
+                    'question_ids' => $ids, 'creator_id' => $ayan->id, 'opponent_id' => $abdi->id, 'expires_at' => now()->addDay(),
+                ]);
+                $this->as($ayan)->play($battle->id, $ids, 6);
+                if ($i % 2 === 0) {
+                    $this->as($abdi)->play($battle->id, $ids, 4);
+                }
+            }
+        };
+        $count = function () use ($ayan): array {
+            $this->as($ayan);
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $statuses = array_column($this->getJson('/api/v1/battles')->assertOk()->json('battles'), 'status');
+            DB::disableQueryLog();
+
+            return [count(DB::getQueryLog()), $statuses];
+        };
+
+        $make(2);
+        [$few, $statuses] = $count();
+        $this->assertSame(['their_turn', 'won'], $statuses);
+        $make(6);
+        [$many, $statuses] = $count();
+        $this->assertSame(['their_turn', 'won', 'their_turn', 'won', 'their_turn', 'won', 'their_turn', 'won'], $statuses);
+        $this->assertSame($few, $many);
+    }
+
     public function test_join_errors(): void
     {
         $ayan = $this->student('Ayan');
@@ -154,6 +194,13 @@ class BattleTest extends TestCase
         $id = $this->as($ayan)->postJson('/api/v1/battles', ['type' => 'friend'])->json('battle.id');
         Carbon::setTestNow(Carbon::now()->addHours(BattleService::HOURS + 1));
         $this->getJson("/api/v1/battles/{$id}")->assertJsonPath('battle.status', 'expired');
+    }
+
+    public function test_the_daily_battle_count_and_the_new_battle_happen_under_one_lock(): void
+    {
+        $me = $this->student('Lock');
+        $this->as($me)->assertCountedAndSavedUnderOneLock('battles', $me->id,
+            fn () => $this->postJson('/api/v1/battles', ['type' => 'friend'])->assertCreated());
     }
 
     public function test_rules_nickname_limit_switch_privacy(): void

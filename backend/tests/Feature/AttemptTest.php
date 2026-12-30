@@ -4,9 +4,12 @@ namespace Tests\Feature;
 
 use App\Enums\QuestionStatus;
 use App\Enums\QuestionType;
+use App\Models\Attempt;
+use App\Models\AttemptAnswer;
 use App\Models\Question;
 use App\Models\User;
 use App\Services\Settings;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -62,6 +65,68 @@ class AttemptTest extends TestCase
         $this->assertSame(1, $q1->times_correct);
         $this->assertSame(1, $q2->refresh()->times_answered);
         $this->assertSame(0, $q2->times_correct);
+    }
+
+    /** @param  list<array<string, mixed>>  $answers */
+    private function queriesToSave(array $answers): int
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->postJson('/api/v1/attempts', $this->payload($answers))->assertCreated();
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
+    }
+
+    /**
+     * Speed (bug hunt 2): saving an attempt used 2 queries per answer, so a 60-question mock was ~130
+     * queries in one transaction. Now the number of queries does not grow with the answers.
+     */
+    public function test_saving_more_answers_does_not_need_more_queries(): void
+    {
+        $questions = Question::factory()->withOptions()->count(30)->create();
+        $answers = array_values($questions->map(fn (Question $q, int $i): array => [
+            'question_id' => $q->id, 'version' => 1, 'response' => $i % 3 === 0 ? null : ($i % 2 === 0 ? 'A' : 'B'), 'time_ms' => 5000,
+        ])->all());
+        $this->queriesToSave([$answers[0]]); // warm up (settings cache)
+        $this->assertSame($this->queriesToSave([$answers[0], $answers[1], $answers[2]]), $this->queriesToSave($answers));
+
+        // Same results as one by one: stats per question, answers stored in the order sent.
+        $before = Question::query()->pluck('times_correct', 'id')->all();
+        $answered = Question::query()->pluck('times_answered', 'id')->all();
+        $attempt = $this->postJson('/api/v1/attempts', $this->payload($answers))->assertCreated()->json('attempt');
+        $this->assertSame($questions->pluck('id')->all(), array_column($attempt['answers'], 'question_id'));
+        $this->assertSame(count(array_filter(array_column($attempt['answers'], 'is_correct'))), $attempt['correct']);
+        $this->assertGreaterThan(0, $attempt['correct']);
+        foreach ($questions as $i => $q) {
+            $q->refresh();
+            $this->assertSame($answered[$q->id] + 1, $q->times_answered, "answered {$i}");
+            $this->assertSame($before[$q->id] + ($attempt['answers'][$i]['is_correct'] ? 1 : 0), $q->times_correct, "correct {$i}");
+        }
+        $rows = AttemptAnswer::query()->where('attempt_id', Attempt::query()->where('client_uuid', $attempt['client_uuid'])->value('id'))->orderBy('id')->get();
+        $this->assertSame([null, 'B', 'A'], $rows->take(3)->pluck('response')->all());
+        $this->assertSame([[1, 5000, false]], $rows->map(fn (AttemptAnswer $a): array => [$a->question_version, $a->time_ms, $a->too_fast])->unique()->values()->all());
+        $this->assertNotNull($rows->first()?->created_at);
+    }
+
+    /**
+     * Bug hunt 3: an answer's response had no size limit, so one upload could store megabytes per
+     * answer. The app sends at most 120 typed characters or a short list of keys.
+     */
+    public function test_a_huge_response_is_refused_and_a_long_real_one_is_kept(): void
+    {
+        $question = Question::factory()->withOptions()->create();
+        $answer = fn (mixed $response): array => [['question_id' => $question->id, 'version' => 1, 'response' => $response, 'time_ms' => 5000]];
+
+        $this->postJson('/api/v1/attempts', $this->payload($answer(str_repeat('x', 100_000))))
+            ->assertStatus(422)->assertJsonValidationErrors('answers.0.response');
+        $this->postJson('/api/v1/attempts', $this->payload($answer(array_fill(0, 5000, 'A'))))
+            ->assertStatus(422)->assertJsonValidationErrors('answers.0.response');
+        $this->assertSame(0, AttemptAnswer::query()->count());
+
+        // The longest the app can send: 120 typed characters of Amharic (3 bytes each).
+        $this->postJson('/api/v1/attempts', $this->payload($answer(str_repeat('ሀ', 120))))->assertCreated();
+        $this->assertSame(str_repeat('ሀ', 120), AttemptAnswer::query()->sole()->response);
     }
 
     public function test_times_with_an_offset_are_stored_in_utc(): void
@@ -135,6 +200,30 @@ class AttemptTest extends TestCase
         ]))->assertCreated()->assertJsonPath('attempt.correct', 0)->assertJsonPath('attempt.total', 1);
     }
 
+    /**
+     * A phone whose clock runs fast (often: the wrong time zone with the right time on screen, so
+     * its UTC clock is hours ahead) sends finish times in the future. They were refused, and the
+     * app drops refused attempts, so all the student's answers were lost. Now the attempt keeps
+     * its length and is moved back to end now: nothing is stored in the future.
+     */
+    public function test_an_attempt_from_a_phone_with_a_fast_clock_is_kept(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-30 09:00:00', 'UTC'));
+        $question = Question::factory()->withOptions()->create();
+        $fast = now()->addHours(3);
+
+        $this->postJson('/api/v1/attempts', [
+            ...$this->payload([['question_id' => $question->id, 'version' => 1, 'response' => 'A', 'time_ms' => 4000]]),
+            'started_at' => $fast->copy()->subMinutes(7)->toIso8601String(),
+            'finished_at' => $fast->toIso8601String(),
+        ])->assertCreated();
+
+        $attempt = Attempt::query()->sole();
+        $this->assertTrue($attempt->finished_at->equalTo(now()), 'ends now, not in the future');
+        $this->assertTrue($attempt->started_at->equalTo(now()->subMinutes(7)), 'the same length');
+        Carbon::setTestNow();
+    }
+
     public function test_attempt_validation(): void
     {
         $this->postJson('/api/v1/attempts', [
@@ -143,7 +232,9 @@ class AttemptTest extends TestCase
             'started_at' => now()->toIso8601String(),
             'finished_at' => now()->addDay()->toIso8601String(),
             'answers' => [],
-        ])->assertUnprocessable()->assertJsonValidationErrors(['client_uuid', 'mode', 'finished_at', 'answers']);
+        ])->assertUnprocessable()->assertJsonValidationErrors(['client_uuid', 'mode', 'answers'])
+            // A finish time in the future is not an error (a phone with a fast clock; see the test above).
+            ->assertJsonMissingValidationErrors(['finished_at']);
 
         $this->postJson('/api/v1/attempts', $this->payload([['question_id' => 1, 'version' => 0, 'time_ms' => -1]]))
             ->assertUnprocessable()->assertJsonValidationErrors(['answers.0.version', 'answers.0.time_ms', 'answers.0.response']);
@@ -194,5 +285,28 @@ class AttemptTest extends TestCase
 
         $this->deleteJson("/api/v1/bookmarks/{$question->id}")->assertOk();
         $this->getJson('/api/v1/bookmarks')->assertJsonPath('question_ids', []);
+    }
+
+    /**
+     * The app's bookmark sync can run twice at once and send the same bookmark twice. Here the
+     * other request saves it just after this one looked for it: that must not be a server error.
+     */
+    public function test_the_same_bookmark_saved_by_two_requests_at_once(): void
+    {
+        $question = Question::factory()->create();
+        $done = false;
+        DB::listen(function (QueryExecuted $query) use (&$done, $question): void {
+            if (! $done && preg_match('/^select \* from [`"]bookmarks[`"] where/i', $query->sql) === 1) {
+                $done = true;
+                DB::table('bookmarks')->insert(['user_id' => $this->student->id, 'question_id' => $question->id, 'created_at' => now(), 'updated_at' => now()]);
+            }
+        });
+
+        $this->putJson("/api/v1/bookmarks/{$question->id}")->assertOk();
+        $this->assertSame(1, DB::table('bookmarks')->count());
+
+        // Already saved before: the insert meets the existing one and keeps it.
+        $this->putJson("/api/v1/bookmarks/{$question->id}")->assertOk();
+        $this->getJson('/api/v1/bookmarks')->assertJsonPath('question_ids', [$question->id]);
     }
 }

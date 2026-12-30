@@ -9,8 +9,11 @@ use App\Services\Ai\AnthropicProvider;
 use App\Services\Ai\ExplanationProvider;
 use App\Services\Auth\GoogleIdTokenVerifier;
 use App\Services\Auth\JwksGoogleIdTokenVerifier;
+use App\Services\Branding\Branding;
+use App\Services\FeatureSwitches;
 use App\Services\Ops\BackupService;
 use App\Services\Ops\LogStaffNotifier;
+use App\Services\Settings;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -32,6 +35,10 @@ class AppServiceProvider extends ServiceProvider
         Passkeys::ignoreRoutes();
         // Nova's service provider swaps this for bell notifications when Nova is installed.
         $this->app->singletonIf(StaffNotifier::class, LogStaffNotifier::class);
+        // One per request or queue job: their values are read from the cache once, not once per value.
+        $this->app->scoped(Settings::class);
+        $this->app->scoped(FeatureSwitches::class);
+        $this->app->scoped(Branding::class);
         $this->app->bind(GoogleIdTokenVerifier::class, function (): GoogleIdTokenVerifier {
             /** @var list<string> $audiences */
             $audiences = config('services.google.client_ids', []);
@@ -56,7 +63,9 @@ class AppServiceProvider extends ServiceProvider
 
         self::trustConfiguredProxies();
 
-        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)->by($request->user()?->id ?: $request->ip()));
+        // Per signed-in student (many phones in Ethiopia share one internet address); per address
+        // without a token. user('sanctum') also sees the token on routes open to everyone (config).
+        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)->by($request->user('sanctum')?->id ?: $request->ip()));
         RateLimiter::for('auth', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
         // Staff sign-in (Nova, through config/fortify.php): 5 tries a minute per email and address,
         // and 20 a minute per address across all emails.

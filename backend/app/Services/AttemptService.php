@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\PracticeMode;
 use App\Models\Attempt;
+use App\Models\AttemptAnswer;
 use App\Models\Battle;
 use App\Models\Mock;
 use App\Models\Question;
@@ -75,7 +76,7 @@ class AttemptService
         $questions = Question::query()
             ->visibleToStudents()
             ->whereIn('id', $ids)
-            ->get()
+            ->get(['id', 'type', 'answer_key']) // scoring needs only these, not the texts
             ->keyBy('id');
 
         try {
@@ -105,6 +106,14 @@ class AttemptService
         return DB::transaction(function () use ($user, $data, $questions, $minMs, $maxMs, $challenge, $battleId, $mock): Attempt {
             $startedAt = Carbon::parse($data['started_at'])->utc();
             $finishedAt = Carbon::parse($data['finished_at'])->utc();
+            // A phone whose clock runs fast (often the wrong time zone with the right time on screen)
+            // sends times in the future. Refused, the app would drop the attempt and the answers were
+            // lost; now it keeps its length and ends now, so nothing is stored in the future.
+            $now = Carbon::now()->utc();
+            if ($finishedAt->greaterThan($now)) {
+                $startedAt = $startedAt->copy()->subMilliseconds($finishedAt->getTimestampMs() - $now->getTimestampMs());
+                $finishedAt = $now;
+            }
             $attempt = Attempt::query()->create([
                 'user_id' => $user->id,
                 'client_uuid' => $data['client_uuid'],
@@ -125,6 +134,10 @@ class AttemptService
             $answered = 0;
             $tooFast = 0;
             $seen = [];
+            $rows = [];
+            $answeredIds = [];
+            $correctIds = [];
+            $now = $attempt->freshTimestampString();
 
             foreach ($data['answers'] as $answer) {
                 $question = $questions->get($answer['question_id']);
@@ -139,25 +152,33 @@ class AttemptService
                 $isTooFast = $timeMs < $minMs;
                 $isCorrect = $this->scorer->isCorrect($question->type, $question->answer_key, $answer['response']);
 
-                $attempt->answers()->create([
+                // Filled through the model so the casts (JSON response, booleans) are the same as create().
+                $rows[] = (new AttemptAnswer)->forceFill([
+                    'attempt_id' => $attempt->id,
                     'question_id' => $question->id,
                     'question_version' => $answer['version'],
                     'response' => $answer['response'],
                     'is_correct' => $isCorrect,
                     'time_ms' => $timeMs,
                     'too_fast' => $isTooFast,
-                ]);
-
-                // Stats only: a plain query so the question's version and sync log are not touched.
-                Question::query()->whereKey($question->id)->toBase()->update([
-                    'times_answered' => DB::raw('times_answered + 1'),
-                    'times_correct' => DB::raw($isCorrect ? 'times_correct + 1' : 'times_correct'),
-                ]);
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ])->getAttributes();
+                $answeredIds[] = $question->id;
+                if ($isCorrect) {
+                    $correctIds[] = $question->id;
+                }
 
                 $total++;
                 $correct += $isCorrect ? 1 : 0;
                 $answered += $answer['response'] === null || $answer['response'] === '' || $answer['response'] === [] ? 0 : 1;
                 $tooFast += $isTooFast ? 1 : 0;
+            }
+
+            // One insert and one update for all answers (was two queries per answer).
+            if ($rows !== []) {
+                AttemptAnswer::query()->insert($rows);
+                $this->countAnswers($answeredIds, $correctIds);
             }
 
             $overTime = false;
@@ -172,6 +193,27 @@ class AttemptService
 
             return $attempt;
         });
+    }
+
+    /**
+     * Question stats only: a plain query, so the question's version and sync log are not touched.
+     * One statement in id order: two attempts saved at the same moment lock the rows in the same
+     * order, so they cannot deadlock (one by one, in the student's order, they could).
+     *
+     * @param  list<int>  $answeredIds
+     * @param  list<int>  $correctIds
+     */
+    private function countAnswers(array $answeredIds, array $correctIds): void
+    {
+        sort($answeredIds);
+        $correctSql = $correctIds === []
+            ? 'times_correct'
+            : 'times_correct + CASE WHEN id IN ('.implode(', ', array_map('intval', $correctIds)).') THEN 1 ELSE 0 END';
+
+        Question::query()->whereIn('id', $answeredIds)->toBase()->update([
+            'times_answered' => DB::raw('times_answered + 1'),
+            'times_correct' => DB::raw($correctSql),
+        ]);
     }
 
     /**

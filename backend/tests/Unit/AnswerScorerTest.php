@@ -62,6 +62,8 @@ class AnswerScorerTest extends TestCase
             'numeric float noise' => [QuestionType::Numeric, ['value' => 0.3], 0.1 + 0.2, true],
             'numeric wrong' => [QuestionType::Numeric, ['value' => 2], '3', false],
             'numeric divide by zero' => [QuestionType::Numeric, ['value' => 2], '4/0', false],
+            // Bug hunt 3: a fraction too big for a whole number threw a FormatException in the app.
+            'numeric huge fraction' => [QuestionType::Numeric, ['value' => 5e19], '100000000000000000000/2', true],
             'numeric text' => [QuestionType::Numeric, ['value' => 2], 'two', false],
             'numeric with unit text' => [QuestionType::Numeric, ['value' => 2], '2 s', false],
             'numeric thousands comma is not decimal when dot present' => [QuestionType::Numeric, ['value' => 1000.5], '1,000.5', false],
@@ -76,6 +78,8 @@ class AnswerScorerTest extends TestCase
             'fill inner spaces' => [QuestionType::FillIn, ['accepted' => ['carbon dioxide']], 'carbon   dioxide', true],
             'fill second spelling' => [QuestionType::FillIn, ['accepted' => ['ion', 'ions']], 'ions', true],
             'fill wrong' => [QuestionType::FillIn, ['accepted' => ['ion']], 'atom', false],
+            // Bug hunt 3: the server kept a leading no-break space, so it disagreed with the app.
+            'fill leading no-break space' => [QuestionType::FillIn, ['accepted' => ['photosynthesis']], "\u{00A0}Photosynthesis", true],
             'fill empty' => [QuestionType::FillIn, ['accepted' => ['ion']], '   ', false],
             'fill not a string' => [QuestionType::FillIn, ['accepted' => ['2']], 2, false],
 

@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guul12/data/api_client.dart';
+import 'package:guul12/data/models.dart';
 import 'package:guul12/data/repository.dart';
 
 import '../support/fake_server.dart';
@@ -60,6 +63,38 @@ void main() {
     expect(first.questions.single.id, 2101);
     expect(second.summary?.formulas.single.latex, r't = \sqrt{\frac{2h}{g}}');
     expect(server.chapterDownloads[21], 1);
+  });
+
+  // Bug hunt 4: one question of a type this app version does not know made the whole chapter fail.
+  test(
+    'a question of an unknown (newer) type is left out; the rest of the chapter works',
+    () async {
+      final (repo, server, _) = await makeRepository();
+      await repo.syncAll();
+      final sample = server.chapterJson(21);
+      final known = asList(sample['questions']).map(asMap).toList();
+      server.chapterBodies[21] = {
+        for (final e in sample.entries)
+          if (e.key != 'cursor' && e.key != 'chapter') e.key: e.value,
+        'questions': [
+          ...known,
+          {...known.first, 'id': 2199, 'type': 'drawing_board'},
+        ],
+      };
+
+      final chapter = await repo.chapter(21);
+
+      expect(chapter.questions.map((q) => q.id), [for (final q in known) q['id']]);
+    },
+  );
+
+  // Bug hunt 4: syncAll promised never to throw, but a malformed answer escaped it, so the
+  // online flag and the screens' refresh after a sync were skipped.
+  test('a malformed server answer ends the sync quietly', () async {
+    final (repo, server, _) = await makeRepository();
+    server.rawReplies['GET catalog'] = '{"subjects": "oops"}';
+
+    expect(await repo.syncAll(), isFalse);
   });
 
   test('opening a chapter that was never downloaded while offline fails clearly', () async {
@@ -199,6 +234,213 @@ void main() {
 
     expect(server.registrations, 2);
     expect(tokens.token, 't2');
+  });
+
+  test('requests that are all signed out at once share one new session', () async {
+    final (repo, server, tokens) = await makeRepository();
+    await repo.syncAll();
+    tokens.token = 'expired';
+
+    // Home screen opening: several requests at the same moment, all rejected.
+    await Future.wait([
+      repo.refreshConfig(),
+      repo.refreshProfile(),
+      repo.refreshCatalog(),
+      repo.refreshMocks(),
+    ]);
+
+    expect(server.registrations, 2, reason: 'one new session, not one per request');
+    expect(tokens.token, 't2');
+    expect(server.calls.where((c) => c == 'POST /api/v1/auth/device'), hasLength(2));
+  });
+
+  test('a failed shared sign-in can be tried again', () async {
+    final (repo, server, tokens) = await makeRepository();
+    await repo.syncAll();
+    tokens.token = 'expired';
+    server.rawReplies['POST auth/device'] = 'not json';
+
+    await expectLater(
+      Future.wait([repo.refreshConfig(), repo.refreshProfile()]),
+      throwsA(anything),
+    );
+
+    server.rawReplies.remove('POST auth/device');
+    await repo.refreshConfig();
+    expect(tokens.token, startsWith('t'));
+    expect(server.registrations, 2);
+  });
+
+  Map<String, Object?> configWith(Map<String, Object?> settings) => {
+    'settings': {
+      'exam_date': '2027-06-29',
+      'free_random_exams_per_day': 1,
+      'min_supported_build': 1,
+      'recommended_build': 1,
+      'maintenance_message': null,
+      'paper_max_score': 100,
+      ...settings,
+    },
+    'features': {'battles': true},
+    'premium': false,
+    'show_ads': false,
+  };
+
+  test('a config the app cannot read does not replace the saved one', () async {
+    final (repo, server, _) = await makeRepository();
+    await repo.syncAll();
+    expect((await repo.config()).minSupportedBuild, 1);
+
+    server.rawReplies['GET config'] = jsonEncode(configWith({'min_supported_build': '5'}));
+    await expectLater(repo.refreshConfig(), throwsFormatException);
+
+    // The phone keeps working with the last good settings.
+    final saved = await repo.config();
+    expect(saved.minSupportedBuild, 1);
+    expect(saved.examDate, DateTime(2027, 6, 29));
+  });
+
+  test('an exam date the app cannot read means "not announced yet"', () async {
+    final (repo, server, _) = await makeRepository();
+    await repo.syncAll();
+    server.rawReplies['GET config'] = jsonEncode(configWith({'exam_date': '29/06/2027'}));
+
+    final config = await repo.refreshConfig();
+
+    expect(config.examDate, isNull);
+    expect((await repo.config()).examDate, isNull);
+  });
+
+  test('a profile change the server refuses does not stop every later sync', () async {
+    final (repo, server, _) = await makeRepository();
+    await repo.syncAll();
+
+    // 64 characters on screen, but 128 for the server: each 👍🏽 is two code points.
+    await repo.updateProfile({'city': '👍🏽' * 64, 'target_score': 450});
+
+    expect(await repo.syncAll(), isTrue, reason: 'the refused city is dropped, the rest goes on');
+    expect(server.profile['target_score'], 450, reason: 'the other change is still saved');
+    expect(server.profile['city'], isNot('👍🏽' * 64));
+    expect((await repo.profile()).targetScore, 450);
+    expect(await repo.syncAll(), isTrue);
+  });
+
+  test('a refused profile change that names no field is dropped whole', () async {
+    final (repo, server, _) = await makeRepository();
+    await repo.syncAll();
+    server.refuseProfileUnexplained = true;
+
+    await repo.updateProfile({'grade': 11});
+    expect(await repo.syncAll(), isTrue);
+
+    server.refuseProfileUnexplained = false;
+    final patches = server.calls.where((c) => c == 'PATCH /api/v1/me').length;
+    expect(await repo.syncAll(), isTrue);
+    expect(
+      server.calls.where((c) => c == 'PATCH /api/v1/me').length,
+      patches,
+      reason: 'not sent again',
+    );
+    expect(server.profile['grade'], isNot(11));
+  });
+
+  test('a practice whose phone clock went back while it ran is still sent', () async {
+    final (repo, server, _) = await makeRepository();
+    await repo.syncAll();
+    final start = DateTime.utc(2026, 12, 30, 12);
+
+    // The phone clock was hours fast and was put right (network time) during the practice.
+    await repo.saveAttempt(
+      clientUuid: '00000000-0000-4000-8000-00000000c10c',
+      mode: 'quick10',
+      chapterId: 21,
+      startedAt: start,
+      finishedAt: start.subtract(const Duration(hours: 3)),
+      answers: const [
+        AttemptAnswer(
+          questionId: 2101,
+          chapterId: 21,
+          version: 1,
+          response: 'A',
+          timeMs: 4000,
+          correctLocally: true,
+        ),
+      ],
+    );
+    await repo.uploadAttempts();
+
+    final sent = server.receivedAttempts.single;
+    expect(sent['finished_at'], sent['started_at'], reason: 'never before the start');
+  });
+
+  test('a daily challenge uploaded after it was over still counts as practice', () async {
+    final (repo, server, _) = await makeRepository();
+    await repo.syncAll();
+    server
+      ..online = false
+      ..closedChallengeDates.add('2026-12-27');
+
+    // Played on the 27th; the phone was offline until days later.
+    await repo.saveAttempt(
+      clientUuid: '00000000-0000-4000-8000-0000000c4a11',
+      mode: 'daily_challenge',
+      chapterId: null,
+      challengeDate: '2026-12-27',
+      startedAt: DateTime.utc(2026, 12, 27, 18),
+      finishedAt: DateTime.utc(2026, 12, 27, 18, 6),
+      answers: const [
+        AttemptAnswer(
+          questionId: 2101,
+          chapterId: 21,
+          version: 1,
+          response: 'A',
+          timeMs: 4000,
+          correctLocally: true,
+        ),
+      ],
+    );
+    server.online = true;
+    await repo.uploadAttempts();
+
+    final sent = server.receivedAttempts.single;
+    expect(sent['mode'], 'mixed');
+    expect(sent.containsKey('challenge_date'), isFalse);
+    expect(sent['client_uuid'], '00000000-0000-4000-8000-0000000c4a11');
+    expect(asList(sent['answers']), hasLength(1));
+    expect(await repo.tryUploadAttempts(), isTrue, reason: 'nothing left waiting');
+  });
+
+  test('battle answers still count as practice when the battle is gone', () async {
+    final (repo, server, _) = await makeRepository();
+    await repo.syncAll();
+    server
+      ..online = false
+      ..goneBattleIds.add(77);
+
+    await repo.saveAttempt(
+      clientUuid: '00000000-0000-4000-8000-0000000ba771',
+      mode: 'battle',
+      chapterId: null,
+      battleId: 77,
+      startedAt: DateTime.utc(2026, 12, 27, 18),
+      finishedAt: DateTime.utc(2026, 12, 27, 18, 6),
+      answers: const [
+        AttemptAnswer(
+          questionId: 2101,
+          chapterId: 21,
+          version: 1,
+          response: 'A',
+          timeMs: 4000,
+          correctLocally: true,
+        ),
+      ],
+    );
+    server.online = true;
+    await repo.uploadAttempts();
+
+    final sent = server.receivedAttempts.single;
+    expect(sent['mode'], 'mixed');
+    expect(sent.containsKey('battle_id'), isFalse);
   });
 
   test('bookmarks work offline and sync later', () async {

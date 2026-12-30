@@ -58,6 +58,8 @@ class _ExamScreenState extends ConsumerState<ExamScreen> with WidgetsBindingObse
 
   Future<void> _load() async {
     await ref.read(uptimeClockProvider).start();
+    // The student may have left while the phone's clock answered (`ref` is unsafe then).
+    if (!mounted) return;
     final session = await ref.read(repositoryProvider).examInProgress();
     if (!mounted) return;
     setState(() {
@@ -104,10 +106,12 @@ class _ExamScreenState extends ConsumerState<ExamScreen> with WidgetsBindingObse
     final l = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
+    // The app's container outlives this screen: `ref` may not be used once the student has left it.
+    final container = ProviderScope.containerOf(context, listen: false);
     final record = await ref
         .read(repositoryProvider)
         .submitExam(session, now: _now(), appVersion: ref.read(appVersionProvider));
-    ref
+    container
       ..invalidate(examInProgressProvider)
       ..invalidate(examResultsProvider)
       ..invalidate(mistakesProvider)

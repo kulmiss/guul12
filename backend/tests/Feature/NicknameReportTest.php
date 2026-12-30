@@ -12,10 +12,13 @@ use App\Models\Question;
 use App\Models\User;
 use App\Services\Leaderboard;
 use App\Services\NicknameModeration;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use Tests\Support\ChecksDailyLimitLock;
 use Tests\TestCase;
 
 /**
@@ -23,6 +26,7 @@ use Tests\TestCase;
  */
 class NicknameReportTest extends TestCase
 {
+    use ChecksDailyLimitLock;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -114,6 +118,42 @@ class NicknameReportTest extends TestCase
         $report = NicknameReport::query()->sole();
         $this->assertSame([$me->id, $other->id, 'Badname', 'rude word', NicknameReportStatus::Open],
             [$report->reporter_id, $report->reported_user_id, $report->nickname, $report->note, $report->status]);
+    }
+
+    /** A double tap on "Report": the other request saves it just after this one looked for it. */
+    public function test_a_double_tap_on_report_gives_no_error(): void
+    {
+        $me = $this->student('Ayan');
+        $other = $this->student('Badname');
+        $this->studied($other);
+        $ref = $this->refOf($me, 'Badname');
+        $done = false;
+        DB::listen(function (QueryExecuted $query) use (&$done, $me, $other): void {
+            if (! $done && preg_match('/^select \* from [`"]nickname_reports[`"] where .*[`"]nickname[`"] = \?/i', $query->sql) === 1) {
+                $done = true;
+                DB::table('nickname_reports')->insert([
+                    'reporter_id' => $me->id, 'reported_user_id' => $other->id, 'nickname' => 'Badname',
+                    'reason' => 'rude', 'status' => NicknameReportStatus::Open->value, 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+        });
+
+        $this->postJson('/api/v1/nickname-reports', ['ref' => $ref, 'reason' => 'rude'])->assertSuccessful();
+        $this->assertSame(1, NicknameReport::query()->count());
+
+        // A third tap meets the saved report: no error, nothing new.
+        $this->postJson('/api/v1/nickname-reports', ['ref' => $ref, 'reason' => 'rude'])->assertOk();
+        $this->assertDatabaseCount('nickname_reports', 1);
+    }
+
+    public function test_the_daily_report_count_and_the_new_report_happen_under_one_lock(): void
+    {
+        $me = $this->student('Ayan');
+        $other = $this->student('Badname');
+        $this->studied($other);
+        $ref = $this->refOf($me, 'Badname');
+        $this->assertCountedAndSavedUnderOneLock('nickname_reports', $me->id,
+            fn () => $this->postJson('/api/v1/nickname-reports', ['ref' => $ref, 'reason' => 'rude'])->assertCreated());
     }
 
     public function test_bad_requests_are_refused(): void

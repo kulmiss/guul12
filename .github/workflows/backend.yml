@@ -2,10 +2,10 @@ name: Backend
 
 on:
   pull_request:
-    paths: ['backend/**', 'content/**', '.github/workflows/backend.yml']
+    paths: ['backend/**', 'content/**', 'shared/**', '.github/workflows/backend.yml']
   push:
     branches: [main, develop]
-    paths: ['backend/**', 'content/**', '.github/workflows/backend.yml']
+    paths: ['backend/**', 'content/**', 'shared/**', '.github/workflows/backend.yml']
 
 permissions:
   contents: read

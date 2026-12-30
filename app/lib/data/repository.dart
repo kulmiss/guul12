@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import '../domain/exam.dart';
 import '../domain/exam_builder.dart';
+import '../domain/practice.dart';
 import '../domain/study_plan.dart';
 import '../services/device_key.dart';
 import 'api_client.dart';
@@ -101,7 +102,17 @@ class Repository {
     await _register(platform, appVersion);
   }
 
-  Future<void> _register(String platform, String? appVersion) async {
+  /// The sign-up that is running now. Requests that are signed out together (the home screen
+  /// asks for several things at once) all wait for this one instead of each making a new session.
+  Future<void>? _registering;
+
+  Future<void> _register(String platform, String? appVersion, {bool clearToken = false}) =>
+      _registering ??= () async {
+        if (clearToken) await tokens.clearToken();
+        await _registerNow(platform, appVersion);
+      }().whenComplete(() => _registering = null);
+
+  Future<void> _registerNow(String platform, String? appVersion) async {
     final key = await deviceKey.read();
     final json = await api.post('auth/device', {
       'install_id': await tokens.installId(),
@@ -132,12 +143,15 @@ class Repository {
 
   /// Runs [call]; if the token was rejected (e.g. account merged elsewhere), registers again once and retries.
   Future<T> _authed<T>(Future<T> Function() call) async {
+    final sentWith = await tokens.readToken();
     try {
       return await call();
     } on ApiException catch (e) {
       if (!e.isUnauthorized) rethrow;
-      await tokens.clearToken();
-      await _register('android', null);
+      // A new session only if no other request is making one or already made one meanwhile.
+      if (_registering != null || await tokens.readToken() == sentWith) {
+        await _register('android', null, clearToken: true);
+      }
       return call();
     }
   }
@@ -160,6 +174,9 @@ class Repository {
   /// Saves the server's profile, and remembers the last Premium end date seen (the server stops
   /// sending it once Premium has ended; the phone uses it for "Your Premium ended on …").
   Future<void> _saveServerProfile(Map<String, Object?> user) async {
+    // Read before saving (throws FormatException): a profile the app cannot read must not
+    // replace the last good one.
+    Profile.fromJson(user);
     await db.writeJson(Keys.serverProfile, user);
     final until = asStringOrNull(asMap(user['premium'])['until']);
     if (until != null) await db.writeString(Keys.lastPremiumUntil, until);
@@ -209,18 +226,38 @@ class Repository {
   }
 
   Future<void> uploadProfile() async {
-    final pending = await db.readJson(Keys.pendingProfile);
-    if (pending == null || pending.isEmpty) return;
-    final body = {...pending};
-    // The server only accepts `onboarded: true`.
-    if (body['onboarded'] != true) body.remove('onboarded');
-    final json = await _authed(() => api.patch('me', body));
-    await _saveServerProfile(asMap(json['user']));
-    // Only clear what was sent; newer local edits stay pending.
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final pending = await db.readJson(Keys.pendingProfile);
+      if (pending == null || pending.isEmpty) return;
+      final body = {...pending};
+      // The server only accepts `onboarded: true`.
+      if (body['onboarded'] != true) body.remove('onboarded');
+      final Map<String, Object?> json;
+      try {
+        json = await _authed(() => api.patch('me', body));
+      } on ApiException catch (e) {
+        if (e.status != 422) rethrow;
+        // The server refused a change (e.g. a city longer than it allows). Kept waiting, it would
+        // stop every later sync, so the refused fields are dropped (the server keeps its value)
+        // and the rest is sent again. If the server does not say which, all that was sent goes.
+        await _clearPending(pending, only: attempt == 0 && e.fields.isNotEmpty ? e.fields : null);
+        continue;
+      }
+      await _saveServerProfile(asMap(json['user']));
+      await _clearPending(pending);
+      return;
+    }
+  }
+
+  /// Clears what was sent ([sent], or only its [only] fields); newer local edits stay pending.
+  Future<void> _clearPending(Map<String, Object?> sent, {Set<String>? only}) async {
     final now = await db.readJson(Keys.pendingProfile) ?? const {};
     final remaining = {
       for (final e in now.entries)
-        if (!pending.containsKey(e.key) || pending[e.key] != e.value) e.key: e.value,
+        if (!sent.containsKey(e.key) ||
+            sent[e.key] != e.value ||
+            (only != null && !only.contains(e.key)))
+          e.key: e.value,
     };
     await db.writeJson(Keys.pendingProfile, remaining);
   }
@@ -265,8 +302,9 @@ class Repository {
 
   Future<AppConfig> refreshConfig() async {
     final json = await _authed(() => api.get('config'));
-    await db.writeJson(Keys.config, json);
+    // Read before saving: an answer the app cannot read must not replace the last good settings.
     final config = AppConfig.fromJson(json);
+    await db.writeJson(Keys.config, json);
     await _refreshLogo(Keys.logoLight, config.branding.logoLightUrl);
     await _refreshLogo(Keys.logoDark, config.branding.logoDarkUrl);
     return config;
@@ -304,8 +342,9 @@ class Repository {
 
   Future<Catalog> refreshCatalog() async {
     final json = await _authed(() => api.get('catalog'));
-    await db.writeJson(Keys.catalog, json);
+    // Read before saving, as for the config.
     final catalog = Catalog.fromJson(json);
+    await db.writeJson(Keys.catalog, json);
     if (await db.readInt(Keys.cursor) == 0) await db.writeInt(Keys.cursor, catalog.cursor);
     return catalog;
   }
@@ -323,8 +362,9 @@ class Repository {
     final key = '${Keys.textbookReviewPrefix}$unitId';
     try {
       final json = await _authed(() => api.get('units/$unitId/review'));
+      final review = TextbookReview.fromJson(json);
       await db.writeJson(key, json);
-      return TextbookReview.fromJson(json);
+      return review;
     } on ApiException catch (e) {
       final saved = e.isOffline ? await db.readJson(key) : null;
       if (saved == null) rethrow;
@@ -348,8 +388,9 @@ class Repository {
 
   Future<ChapterContent> downloadChapter(int id) async {
     final json = await _authed(() => api.get('chapters/$id'));
+    final chapter = ChapterContent.fromJson(json);
     await db.saveChapter(id, json, _clock());
-    return ChapterContent.fromJson(json);
+    return chapter;
   }
 
   /// Downloads only what changed since the last sync. Returns the number of chapters refreshed.
@@ -419,7 +460,11 @@ class Repository {
       'challenge_date': ?challengeDate,
       'battle_id': ?battleId,
       'started_at': startedAt.toUtc().toIso8601String(),
-      'finished_at': finishedAt.toUtc().toIso8601String(),
+      // Never before the start (the phone clock may be put back while the practice runs): the
+      // server refuses that, and a refused attempt is dropped with all its answers.
+      'finished_at': (finishedAt.isBefore(startedAt) ? startedAt : finishedAt)
+          .toUtc()
+          .toIso8601String(),
       'answers': [for (final a in answers) a.toJson()],
     };
     await db.queueAttempt(clientUuid, payload, _clock());
@@ -436,6 +481,13 @@ class Repository {
     await db.applySrs(results, finishedAt);
   }
 
+  /// The field that ties an attempt of this mode to something on the server.
+  static final _attemptContext = {
+    PracticeMode.dailyChallenge.wire: 'challenge_date',
+    PracticeMode.battle.wire: 'battle_id',
+    ExamKind.fixed.wire: 'mock_id',
+  };
+
   /// Uploads attempts that were saved offline. Returns how many were uploaded.
   Future<int> uploadAttempts() async {
     var uploaded = 0;
@@ -444,8 +496,20 @@ class Repository {
         final json = await _authed(() => api.post('attempts', payload));
         await _keepExamDetails(uuid, json);
       } on ApiException catch (e) {
-        // A rejected attempt (e.g. finish time in the future) would block the queue forever: drop it.
+        // A rejected attempt would block the queue forever: drop it.
         if (e.isOffline || e.status >= 500 || e.status == 429) rethrow;
+        // Only what the answers belonged to was refused: a daily challenge that was over when it
+        // could finally be sent (offline for days), a battle or a mock that is gone. The answers
+        // still count as practice, like a second try of a challenge.
+        final context = _attemptContext[payload['mode']];
+        if (e.status == 422 && context != null && e.fields.contains(context)) {
+          final practice = {...payload, 'mode': PracticeMode.mixed.wire}..remove(context);
+          try {
+            await _authed(() => api.post('attempts', practice));
+          } on ApiException catch (e) {
+            if (e.isOffline || e.status >= 500 || e.status == 429) rethrow;
+          }
+        }
       }
       await db.removeAttempt(uuid);
       uploaded++;
@@ -476,32 +540,30 @@ class Repository {
 
   Future<List<MockHeader>> refreshMocks() async {
     final json = await _authed(() => api.get('mocks'));
+    final mocks = asList(json['mocks']).map((e) => MockHeader.fromJson(asMap(e))).toList();
     await db.writeJson(Keys.mocks, json);
-    return asList(json['mocks']).map((e) => MockHeader.fromJson(asMap(e))).toList();
+    return mocks;
   }
 
   /// A fixed mock, from the phone if its questions have not changed; downloaded otherwise.
   /// Throws [ApiException] (`premium_required`, offline).
   Future<ExamPaper> mockPaper(MockHeader header) async {
     final saved = await db.mock(header.id, header.contentHash);
-    final Map<String, Object?> json;
-    if (saved != null) {
-      json = saved;
-    } else {
-      json = await _authed(() => api.get('mocks/${header.id}'));
-      await db.saveMock(header.id, header.contentHash, json);
-    }
-    return ExamPaper(
+    final Map<String, Object?> json = saved ?? await _authed(() => api.get('mocks/${header.id}'));
+    final paper = ExamPaper(
       kind: ExamKind.fixed,
       mockId: header.id,
       subjectId: header.subjectId,
       title: header.title,
       minutes: header.minutes,
-      questions: asList(json['questions']).map((e) => Question.fromJson(asMap(e))).toList(),
+      questions: Question.listFromJson(json['questions']),
       passages: {
         for (final p in asList(json['passages']).map((e) => Passage.fromJson(asMap(e)))) p.id: p,
       },
     );
+    // Saved only once it could be read.
+    if (saved == null) await db.saveMock(header.id, header.contentHash, json);
+    return paper;
   }
 
   /// A random mock from the server. Throws [ApiException] (`daily_limit`, `no_questions`, offline).
@@ -513,7 +575,7 @@ class Repository {
       subjectId: subjectId,
       title: title,
       minutes: asInt(exam['minutes']),
-      questions: asList(json['questions']).map((e) => Question.fromJson(asMap(e))).toList(),
+      questions: Question.listFromJson(json['questions']),
       passages: {
         for (final p in asList(json['passages']).map((e) => Passage.fromJson(asMap(e)))) p.id: p,
       },
@@ -611,7 +673,6 @@ class Repository {
   Future<List<ExamRecord>> examResults() async =>
       (await db.examResults()).map(ExamRecord.fromJson).toList();
 
-  /// Asks the server again, e.g. for "better than X%" once more students took the mock.
   /// The student's battles of the last 7 days (online only).
   Future<List<BattleInfo>> battles() async {
     final json = await _authed(() => api.get('battles'));
@@ -684,6 +745,7 @@ class Repository {
     return WeeklyLeaderboard.fromJson(await _authed(() => api.get('leaderboard')));
   }
 
+  /// Asks the server again, e.g. for "better than X%" once more students took the mock.
   Future<ExamRecord?> refreshExamResult(String clientUuid) async {
     final json = await _authed(() => api.get('attempts/$clientUuid'));
     await _keepExamDetails(clientUuid, json);
@@ -829,6 +891,9 @@ class Repository {
       await refreshProfile();
       return true;
     } on ApiException {
+      return false;
+    } on FormatException {
+      // An answer this app version cannot read: try again at the next sync, never crash.
       return false;
     }
   }

@@ -34,7 +34,8 @@ class MockController extends Controller
         $isPremium = $this->premium->isPremium($user);
 
         $mocks = Mock::query()->openToStudents()
-            ->with(['questions' => fn ($q) => $q->visibleToStudents()])
+            // The list needs only each question's id and version (count + content hash), not its texts.
+            ->with(['questions' => fn ($q) => $q->visibleToStudents()->select(['questions.id', 'questions.version'])])
             ->orderBy('subject_id')->orderBy('grade')->orderBy('number')
             ->get();
 

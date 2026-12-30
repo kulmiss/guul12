@@ -80,10 +80,8 @@ class LandingController extends Controller
 
     public function sitemap(): Response
     {
+        // Draft translations are "noindex" until reviewed, so they are not offered to search engines.
         $paths = ['/', '/app', '/privacy', '/terms', '/delete-account'];
-        foreach (self::DRAFT_LOCALES as $l) {
-            array_push($paths, "/{$l}", "/{$l}/app");
-        }
         $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
         foreach ($paths as $p) {
             $xml .= '<url><loc>'.e(url($p)).'</loc></url>';

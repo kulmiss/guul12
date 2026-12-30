@@ -20,6 +20,9 @@ use Illuminate\Validation\Rule;
 
 class AttemptController extends Controller
 {
+    /** Longest answer accepted, as JSON text. */
+    public const MAX_RESPONSE_CHARS = 2000;
+
     public const MAX_ANSWERS = 200;
 
     public function __construct(
@@ -42,7 +45,8 @@ class AttemptController extends Controller
             'battle_id' => ['nullable', 'integer', 'required_if:mode,'.PracticeMode::Battle->value, 'prohibited_unless:mode,'.PracticeMode::Battle->value],
             'started_at' => ['bail', 'required', 'string', 'date'],
             // Compared by hand: Laravel's after_or_equal:started_at crashes when started_at is a number.
-            'finished_at' => ['bail', 'required', 'string', 'date', 'before_or_equal:'.now()->addMinutes(10)->toIso8601String(),
+            // A finish time in the future is allowed (a phone whose clock runs fast): see AttemptService.
+            'finished_at' => ['bail', 'required', 'string', 'date',
                 function (string $attribute, mixed $value, \Closure $fail) use ($request): void {
                     $started = $request->input('started_at');
                     if (is_string($started) && strtotime($started) !== false && is_string($value)
@@ -53,7 +57,12 @@ class AttemptController extends Controller
             'answers' => ['required', 'array', 'min:1', 'max:'.self::MAX_ANSWERS],
             'answers.*.question_id' => ['required', 'integer'],
             'answers.*.version' => ['required', 'integer', 'min:1', 'max:1000000'],
-            'answers.*.response' => ['present'],
+            // The app sends at most 120 typed characters or a short list of keys: refuse anything far bigger.
+            'answers.*.response' => ['present', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (mb_strlen((string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR)) > self::MAX_RESPONSE_CHARS) {
+                    $fail('The answer is too long.');
+                }
+            }],
             'answers.*.time_ms' => ['required', 'integer', 'min:0'],
         ]);
 
@@ -80,6 +89,8 @@ class AttemptController extends Controller
         if ($result['created'] && $this->switches->enabled('referral')) {
             // A friend who was invited counts once they really studied.
             $this->referrals->check($user);
+            // As an inviter: rewards that waited for a new month.
+            $this->referrals->releaseWaiting($user);
         }
 
         return response()->json(['attempt' => $this->present($result['attempt'], $results)], $result['created'] ? 201 : 200);

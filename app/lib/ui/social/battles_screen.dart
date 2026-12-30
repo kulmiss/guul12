@@ -57,13 +57,15 @@ class _BattlesScreenState extends ConsumerState<BattlesScreen> {
     final messenger = ScaffoldMessenger.of(context)
       // An old error message must not cover the next screen's buttons.
       ..hideCurrentSnackBar();
+    // The app's container outlives this screen: `ref` may not be used once the student has left it.
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       await action();
     } on ApiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(_errorText(l, e))));
     } finally {
       if (mounted) setState(() => _busy = false);
-      ref.invalidate(battlesProvider);
+      container.invalidate(battlesProvider);
     }
   }
 

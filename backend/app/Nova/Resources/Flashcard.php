@@ -4,6 +4,7 @@ namespace App\Nova\Resources;
 
 use App\Enums\QuestionStatus;
 use App\Models\Flashcard as FlashcardModel;
+use Illuminate\Validation\Rule;
 use Laravel\Nova\Fields\BelongsTo;
 use Laravel\Nova\Fields\Field;
 use Laravel\Nova\Fields\ID;
@@ -44,7 +45,7 @@ class Flashcard extends Resource
             Number::make('Sort')->rules('required', 'integer', 'min:0'),
             Text::make('Term')->rules('required', 'max:191'),
             Textarea::make('Definition')->rules('required')->alwaysShow(),
-            Select::make('Status')->options(StatusOptions::all())->rules('required')->displayUsingLabels()
+            Select::make('Status')->options(StatusOptions::all())->rules('required', Rule::in(array_keys(StatusOptions::all())))->displayUsingLabels()
                 ->resolveUsing(fn ($value) => $value instanceof QuestionStatus ? $value->value : $value),
         ];
     }

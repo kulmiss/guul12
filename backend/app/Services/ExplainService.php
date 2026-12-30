@@ -7,7 +7,9 @@ use App\Models\Question;
 use App\Models\User;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\ExplanationProvider;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,6 +22,19 @@ class ExplainService
 
     /** Hidden when at least this many students said "not helpful" (and more than said helpful). */
     public const HIDE_AFTER = 3;
+
+    /** One student's "Explain more" runs one at a time (see explain()). */
+    public const LOCK_PREFIX = 'explain-more:';
+
+    /** Longer than the AI call may take (30 s), so the lock never ends while it runs. */
+    private const LOCK_SECONDS = 60;
+
+    /**
+     * How long the next request waits for the running one before "not available now". Shorter
+     * than the app's 20-second timeout, so the student gets that answer instead of a time-out
+     * (and no AI call is made for a request the app already gave up on).
+     */
+    private const WAIT_SECONDS = 15;
 
     private const SYSTEM = 'You are a patient tutor for Ethiopian Grade 12 students preparing for the national exam. '
         .'Explain why the correct answer is right, step by step, in simple English with short sentences. '
@@ -62,6 +77,21 @@ class ExplainService
      *                                                                explain_limit, ai_budget, ai_unavailable
      */
     public function explain(User $user, Question $question): array|string
+    {
+        // One at a time per student: each new explanation is a paid AI call that takes seconds,
+        // and requests sent at the same moment must not all pass the daily limit.
+        try {
+            return Cache::lock(self::LOCK_PREFIX.$user->id, self::LOCK_SECONDS)
+                ->block(self::WAIT_SECONDS, fn (): array|string => $this->explainNow($user, $question));
+        } catch (LockTimeoutException) {
+            return 'ai_unavailable';
+        }
+    }
+
+    /**
+     * @return array{explanation: AiExplanation, cached: bool}|string
+     */
+    private function explainNow(User $user, Question $question): array|string
     {
         if ($this->usedToday($user) >= $this->dailyLimit()) {
             return 'explain_limit';

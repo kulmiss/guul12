@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Access;
 use App\Models\Concerns\RecordsContentChanges;
 use Database\Factories\ChapterFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -54,6 +55,24 @@ class Chapter extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    /**
+     * Chapters students can see: the chapter, its unit and its subject are all on (a unit hidden by
+     * staff or removed by the importer hides its chapters too).
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeOpenToStudents(Builder $query): Builder
+    {
+        return $query->where($query->qualifyColumn('is_active'), true)
+            ->whereHas('unit', fn (Builder $u) => $u->openToStudents());
+    }
+
+    public function isOpenToStudents(): bool
+    {
+        return $this->is_active && $this->unit->isOpenToStudents();
     }
 
     /**

@@ -11,6 +11,7 @@ use App\Services\Settings;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class PremiumServiceTest extends TestCase
@@ -64,6 +65,50 @@ class PremiumServiceTest extends TestCase
 
         $this->assertTrue($second->starts_at->equalTo($first->ends_at));
         $this->assertTrue($this->premium->activeUntil($this->student)?->equalTo($second->ends_at));
+    }
+
+    /**
+     * Two grants at the same moment (a payment and an invite reward, a double click) must not both
+     * start when the current Premium ends: the student's row is locked before Premium is read, so
+     * the second grant waits. (Checked with parallel processes on MySQL: 7 of 40 overlapped before.)
+     */
+    public function test_grant_and_extend_lock_the_student_before_reading_premium(): void
+    {
+        foreach ([
+            fn () => $this->premium->grant($this->student, PremiumPlan::Term, $this->helper, 'TX-1'),
+            fn () => $this->premium->extend($this->student, 5, $this->helper, 'Prize'),
+        ] as $give) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $give();
+            DB::disableQueryLog();
+            $queries = array_column(DB::getQueryLog(), 'query');
+
+            $lock = $this->firstIndex($queries, fn (string $q): bool => (bool) preg_match('/^select .* from [`"]users[`"] where [`"]users[`"]\.[`"]id[`"] = \?/i', $q));
+            $read = $this->firstIndex($queries, fn (string $q): bool => (bool) preg_match('/from [`"]premium_grants[`"]/i', $q));
+            $this->assertNotNull($lock, 'the student row is locked');
+            $this->assertNotNull($read);
+            $this->assertLessThan($read, $lock, 'locked before Premium is read');
+            if (DB::getDriverName() !== 'sqlite') {
+                // SQLite has no row locks (one writer at a time); MySQL must lock the row.
+                $this->assertStringContainsStringIgnoringCase('for update', $queries[$lock]);
+            }
+        }
+    }
+
+    /**
+     * @param  list<string>  $queries
+     * @param  callable(string): bool  $match
+     */
+    private function firstIndex(array $queries, callable $match): ?int
+    {
+        foreach ($queries as $i => $query) {
+            if ($match($query)) {
+                return $i;
+            }
+        }
+
+        return null;
     }
 
     public function test_premium_ends_and_student_returns_to_free(): void

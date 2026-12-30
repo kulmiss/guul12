@@ -24,8 +24,8 @@ class ContentPayload
     public function catalog(): array
     {
         $subjects = Subject::query()->where('is_active', true)->orderBy('sort')->orderBy('id')->get();
-        $units = Unit::query()->where('is_active', true)->orderBy('sort')->orderBy('number')->get();
-        $chapters = Chapter::query()->where('is_active', true)->orderBy('sort')->orderBy('number')->get();
+        $units = Unit::query()->openToStudents()->orderBy('sort')->orderBy('number')->get();
+        $chapters = Chapter::query()->openToStudents()->orderBy('sort')->orderBy('number')->get();
         $reviewCounts = TextbookReview::query()->pluck('question_count', 'unit_id');
 
         return [
