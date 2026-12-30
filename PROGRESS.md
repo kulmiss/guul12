@@ -1,6 +1,6 @@
 # PROGRESS
 
-📍 Deep bug hunt 4 · 26 bugs fixed, report written, PR #28 (includes PR #26 and PR #27) → next: owner review and merge
+📍 Deep bug hunt 4 · 28 bugs fixed, report written, PR #28 (includes PR #26 and PR #27) → next: owner review and merge
 📊 This job: ▓▓▓▓▓▓▓▓▓░ 90% done · 10% left (final checks)
 📊 Whole project: ▓▓▓▓▓▓▓▓▓▓ 100% of the build done · launch waits on owner tasks
 
@@ -28,7 +28,7 @@ CI: unchanged while the repo is public (free). Decide again when going private (
 | Review PDFs imported with `content:import-textbook` (DECISIONS #85) | — | ✅ merged (PR #21) |
 | Subjects check + grade placeholders 9–12 (DECISIONS #86) | — | ✅ merged (PR #22) |
 | Docker for the secondary PC (DECISIONS #87) | — | ✅ code done — PR open |
-| Deep bug hunt 4 (overnight + morning) | — | ✅ 26 bugs fixed — PR #28 (contains #26, #27), CI green |
+| Deep bug hunt 4 (overnight + morning) | — | ✅ 28 bugs fixed — PR #28 (contains #26, #27), CI green |
 
 ## App polish 2 steps (PR #12, QUESTIONS #76)
 
